@@ -1,0 +1,273 @@
+"""Checks for every piece of the ladder. Fast by default.
+
+    python tests/test_ladder.py                    # about a minute on a laptop CPU
+    python tests/test_ladder.py --slow             # adds tiny end-to-end runs of every rung
+    LADDER_DEVICE=cuda python tests/test_ladder.py # the same checks on a GPU: run this first on a new machine
+"""
+import copy
+import json
+import os
+import sys
+
+import torch
+
+ROOT = os.path.join(os.path.dirname(__file__), "..")
+sys.path.insert(0, ROOT)
+from ladder import tests as T  # noqa: E402
+from ladder.core import DT, flights, get_rung, make_gen  # noqa: E402
+from ladder.learners import Kalman, OnlineFinetune, SparseBlocks, Truth, build  # noqa: E402
+
+DEV = os.environ.get("LADDER_DEVICE", "cpu")
+R0, R1, R2 = get_rung(0), get_rung(1), get_rung(2)
+ALL = ("mlp", "gru", "transformer", "looped-3", "looped-3-halt", "fast-hebb", "fast-diag", "fast-rls", "fast-rls-sparse", "fast-rls-ternary")
+
+
+def test_rung0_is_the_formula():
+    w = R0.world(3, DEV, make_gen(0, DEV), R0.named("tether", 3, DEV))
+    w.p, w.v = torch.tensor([[1.0, 2.0]] * 3, device=DEV), torch.tensor([[0.5, -1.0]] * 3, device=DEV)
+    a, _ = w.step(torch.tensor([[0.3, 0.4]] * 3, device=DEV))
+    want = torch.tensor([20 * 0.3 - 0.5 * 0.5 - 0.9 * 1.0, 20 * 0.4 + 0.5 - 9.8 - 0.9 * 2.0], device=DEV)
+    assert torch.allclose(a[0], want, atol=1e-4)
+    assert torch.allclose(w.v[0], torch.tensor([0.5, -1.0], device=DEV) + DT * want, atol=1e-4)
+
+
+def test_rung1_is_the_formula():
+    P = R1.named("skew", 2, DEV); P[:, 7] = 3.0                      # skewed thruster that also twists the craft
+    w = R1.world(2, DEV, make_gen(0, DEV), P)
+    w.th, w.w, w.v = torch.full((2,), 0.5, device=DEV), torch.full((2,), 2.0, device=DEV), torch.tensor([[1.0, -2.0]] * 2, device=DEV)
+    a = w.accel(torch.tensor([[0.5, -0.25]] * 2, device=DEV))[0]
+    c, s = torch.cos(torch.tensor(0.9)), torch.sin(torch.tensor(0.9))
+    want = torch.tensor([20 * 0.5 * c - 0.5 * 1.0, 20 * 0.5 * s + 0.5 * 2.0 - 9.8, 14 * -0.25 - 1.0 * 2.0 + 3.0 * 0.5], device=DEV)
+    assert torch.allclose(a, want, atol=1e-4)
+
+
+def test_rung2_contacts_behave():
+    from ladder import rung2
+    B = 4
+    w = R2.world(B, DEV, make_gen(0, DEV), R2.named("earth", B, DEV))
+    zero = torch.zeros(B, 2, device=DEV)
+    before = (w.p.clone(), w.v.clone())
+    a = w.accel(zero)
+    assert torch.equal(w.p, before[0]) and torch.equal(w.v, before[1]), "accel() must not move the world"
+    assert torch.allclose(a, w.step(zero)[0]), "accel() must be what step() then does"
+    for _ in range(200):
+        w.step(zero)                                                   # fall and settle
+    rest = rung2.FLOOR + rung2.RADIUS - 9.8 / 1000.0                   # weight balanced by the floor spring
+    assert torch.allclose(w.p[:, 1], torch.full((B,), rest, device=DEV), atol=5e-3) and w.v.abs().max() < 1e-2
+    w.v = torch.tensor([[30.0, 0.0]] * B, device=DEV)                  # throw it at the right wall
+    for _ in range(100):
+        w.step(zero)
+    assert w.p[:, 0].max() < rung2.WALL and torch.isfinite(w.p).all()
+
+
+def test_online_matches_training_unroll():
+    for R in (R0, R1, R2):
+        X, Y, _ = flights(R, 4, 64, DEV, make_gen(1, DEV))
+        O = R.obs_dim
+        for name in ALL:
+            m = build(name, R).to(DEV).eval()
+            with torch.no_grad():
+                st, outs = m.init_state(4, DEV), []
+                for t in range(64):
+                    outs.append(m.predict(st, X[:, t, :O], X[:, t, O:]))
+                    st = m.observe(st, X[:, t, :O], X[:, t, O:], Y[:, t])
+                assert torch.allclose(torch.stack(outs, 1), m.unroll(X, Y), atol=2e-3), (R.name, name)
+
+
+def test_truth_is_exact_on_every_rung():
+    for R in (R0, R1, R2):
+        g = make_gen(2, DEV)
+        assert T.fly(Truth(R), [(R.sample(4, "train", g, DEV), 60)], 4, DEV, 3, R)["err"].max() < 1e-3, R.name
+
+
+def test_kalman_finds_the_numbers():
+    for R, n in ((R0, 4), (R1, 6)):
+        P = R.named("earth", 8, DEV)
+        out = T.fly(Kalman(R).to(DEV), [(P, 240)], 8, DEV, 3, R)
+        assert out["err"][-60:].mean() < 0.3, R.name
+        assert (out["state"]["theta"].mean(0) - P[0, :n]).abs().max() < 1.5, R.name
+
+
+def test_every_learner_sees_the_same_flight():
+    for R in (R0, R1, R2):
+        P = R.named("earth", 2, DEV)
+        a = T.fly(Truth(R), [(P, 50)], 2, DEV, 5, R, keep=True)
+        b = T.fly(build("gru", R).to(DEV), [(P, 50)], 2, DEV, 5, R, keep=True)
+        assert torch.allclose(a["X"], b["X"]) and torch.allclose(a["Y"], b["Y"]), R.name
+
+
+def test_rung0_reproduces_the_saved_run():
+    """The quick-preset models shipped in sample_run must score exactly what sample_run/metrics.json says."""
+    d = os.path.join(ROOT, "sample_run")
+    if not os.path.exists(os.path.join(d, "models", "fast-rls.pt")):
+        return "skipped (no sample_run/models)"
+    old = json.load(open(os.path.join(d, "metrics.json")))
+    for name in ("gru", "fast-rls"):
+        m = build(name, R0); m.load_state_dict(torch.load(os.path.join(d, "models", name + ".pt"), map_location="cpu")); m.eval()
+        banked = copy.deepcopy(m); banked.bank_on = True
+        for key, learner in ((name, m), (name + "+bank", banked)):
+            if key not in old["adapt"]:
+                continue
+            a, r = T.test_adapt(learner, 96, "cpu", 0, R0), T.test_remember(learner, 96, "cpu", 0, R0)
+            assert abs(a["switch_1s"] - old["adapt"][key]["switch_1s"]) < 1e-4, key
+            assert abs(r["revisit_1s"] - old["remember"][key]["revisit_1s"]) < 1e-4, key
+
+
+def test_bank_recognises_worlds_it_has_seen():
+    r = T.test_remember(Kalman(R0, bank=True).to(DEV), 64, DEV, 0, R0)
+    plain = T.test_remember(Kalman(R0).to(DEV), 64, DEV, 0, R0)
+    assert r["recalls_per_stream"] > 5 and 2.9 < r["worlds_remembered"] < 3.5, r      # six revisits, three worlds
+    assert r["revisit_1s"] < plain["revisit_1s"] - 0.05
+
+
+def test_poking_where_unsure_teaches_more():
+    r = T.test_poke(Kalman(R0).to(DEV), 96, DEV, 0, R0)
+    assert r["curious_1s"] < r["random_1s"] and r["curious_cold"] < r["random_cold"], r
+
+
+def test_finetune_stays_finite():
+    out = T.fly(OnlineFinetune(build("mlp", R0).to(DEV), lr=0.4), [(R0.named("thick", 4, DEV), 80)], 4, DEV, 4, R0)
+    assert torch.isfinite(out["err"]).all()
+
+
+def test_sparse_blocks_are_sparse_and_ternary():
+    sb = SparseBlocks(9, 12, blocks=16, width=8, k=2, ternary=True).to(DEV)
+    x = torch.randn(32, 9, device=DEV)
+    y = sb(x)
+    assert y.shape == (32, 12) and sb.last_idx.shape == (32, 2)
+    y.sum().backward()
+    touched = (sb.W1.grad.abs().sum(dim=(1, 2)) > 0)
+    assert set(touched.nonzero().flatten().tolist()) == set(sb.last_idx.unique().tolist()), "only awake blocks may learn"
+    q = sb._q(sb.W1.detach())
+    s = sb.W1.detach().abs().mean(dim=(-1, -2), keepdim=True)
+    assert ((q / s).round() - q / s).abs().max() < 1e-4 and (q / s).abs().max() <= 1 + 1e-4
+
+
+def test_looped_core_stops_when_it_wants():
+    m = build("looped-4-halt", R0).to(DEV)
+    X, Y, _ = flights(R0, 8, 32, DEV, make_gen(1, DEV))
+    m.unroll(X, Y)
+    assert 1.0 <= float(m._ponder) <= 4.0 and float(m.extra_loss()) > 0
+
+
+def test_evolution_improves_the_rule():
+    from ladder.evolve import evolve, fitness
+    m = build("fast-hebb", R0).to(DEV)
+    X, Y, A = flights(R0, 64, 128, DEV, make_gen(99, DEV))
+    before = fitness(m, X, Y, A)
+    evolve(m, gens=12, pop=16, batch=32, device=DEV, seed=1, log=lambda s: None)
+    assert fitness(m, X, Y, A) > before, "twelve generations should already beat the untuned rule"
+
+
+def test_training_from_a_pool():
+    from ladder.train import make_pool, train
+    pool = make_pool(R1, 64, 32, 64, DEV, 0)
+    assert pool[0].shape == (64, 64, 9)
+    h, _ = train(build("gru", R1).to(DEV), 6, 16, 64, DEV, 1, log=lambda s: None, pool=pool)
+    assert h[-1]["loss"] == h[-1]["loss"]
+
+
+def test_wide_family_adds_the_held_out_kinds():
+    P = R0.sample(4000, "wide", make_gen(0, DEV), DEV)
+    assert 0.2 < (P[:, 2] != 0).float().mean() < 0.3 and 0.2 < (P[:, 4] != 0).float().mean() < 0.3 and (P[:, 5] == 0).all()
+
+
+def test_reality_shim_runs_on_every_rung():
+    from ladder.reality import world_fn
+    for R in (R0, R1, R2):
+        r = T.test_transfer(Kalman(R).to(DEV), 8, DEV, 0, R, world_fn("shim-mild", R))
+        assert r["settled"] == r["settled"] and "drive_miss" in r, R.name
+
+
+def test_mujoco_agrees_with_our_free_flight():
+    """From the same state and command, one tick of MuJoCo must give nearly our acceleration (it integrates drag inside the tick)."""
+    try:
+        import mujoco  # noqa: F401
+    except ImportError:
+        return "skipped (mujoco not installed)"
+    from ladder.reality import MujocoWorld
+    B, g = 6, make_gen(0, "cpu")
+    P = R1.sample(B, "couple", g, "cpu"); P[:, 6] = 0.3; P[:, 1] = P[:, 1].clamp(max=1.0); P[:, 5] = P[:, 5].clamp(max=1.0)
+    ours, mj = R1.world(B, "cpu", make_gen(1, "cpu"), P), MujocoWorld(B, "cpu", make_gen(1, "cpu"), P, R1)
+    R1.randomize(ours, g)
+    diffs = []
+    for _ in range(30):
+        ours.w = ours.w.clamp(-1, 1)                                   # at high spin the heading turns inside a tick and the two rightly differ
+        for i, d in enumerate(mj.datas):                               # put MuJoCo in exactly our state
+            d.qpos[:] = (ours.p[i, 0].item(), ours.p[i, 1].item(), ours.th[i].item())
+            d.qvel[:] = (ours.v[i, 0].item(), ours.v[i, 1].item(), ours.w[i].item())
+        u = torch.rand(B, 2, generator=g) * 2 - 1
+        diffs.append((ours.step(u)[0] - mj.step(u)[0]).abs())
+    diffs = torch.stack(diffs)
+    assert diffs.mean() < 0.3 and diffs.max() < 1.5, (diffs.mean().item(), diffs.max().item())
+
+
+def test_pixel_world_shows_what_it_should():
+    from ladder import pixels as P
+    g = make_gen(0, DEV)
+    x = torch.tensor([P.HIDE[0], sum(P.HIDE) / 2, P.HIDE[1]], device=DEV)       # behind the screen nothing of the ball shows
+    img = P.render(x, torch.full((3,), 12.0, device=DEV), torch.ones(3, device=DEV), True)
+    assert torch.cat([img[:, :, :P.BAR[0]], img[:, :, P.BAR[1]:]], -1).max() < 0.05
+    for kind in P.KINDS:
+        ok, bad, differs = P.twins(kind, 64, 24, g, DEV)
+        assert ok.shape == (64, 24, 1, P.S, P.S) and ok.min() >= 0 and ok.max() <= 1.0
+        assert differs.float().mean() > 0.9, kind                                # the impossible event shows on screen
+        first = ((ok - bad).abs().flatten(2).amax(2) > 0.05).float().argmax(1)
+        assert first[differs].min() >= 5, kind                                   # and the twins match until it happens
+
+
+def test_watchers_learn_to_predict_frames():
+    from ladder import pixels as P
+    open_clips = P.clip(P.start(64, make_gen(5, DEV), DEV), 24)                  # no screen, so the screen cannot pass for content
+    for mode in ("latent", "pixel"):
+        torch.manual_seed(0)
+        m = P.Watcher(mode).to(DEV)
+        h = P.train(m, 60, batch=32, T=16, device=DEV, seed=0, log=lambda s: None)
+        assert sum(h[-5:]) < 0.8 * sum(h[:5]), (mode, h[0], h[-1])
+        r = P.violation_test(m, pairs=32, device=DEV)
+        assert set(r) == set(P.KINDS) and all(0 <= v["accuracy"] <= 1 and 0 <= v["accuracy_clip"] <= 1 for v in r.values())
+        err, z = m(P.twins("vanish", 4, 24, make_gen(1, DEV), DEV)[0])
+        assert err.shape == (4, 23) and torch.isfinite(err).all(), mode
+        assert m.rank(open_clips) > 1.25, (mode, m.rank(open_clips))            # about 1.0 is an encoding collapsed to one number
+
+
+def test_seeds_run_apart_can_be_merged():
+    import shutil
+    import subprocess
+    import tempfile
+    src = os.path.join(ROOT, "sample_run", "metrics.json")
+    if not os.path.exists(src):
+        return "skipped (no sample_run)"
+    d = tempfile.mkdtemp()
+    for s in (0, 1):
+        os.makedirs(os.path.join(d, f"seed{s}"))
+        shutil.copy(src, os.path.join(d, f"seed{s}", "metrics.json"))
+    subprocess.run([sys.executable, "-m", "ladder.report", d], cwd=ROOT, check=True, capture_output=True)
+    text = open(os.path.join(d, "summary.md")).read()
+    assert "2 seeds" in text and "±" in text and "## Remember" in text
+
+
+def slow_every_rung_runs_end_to_end():
+    from ladder import run as RUN
+    for R, reality in ((R0, ("shim",)), (R1, ("shim-mild",)), (R2, ())):
+        cfg = copy.deepcopy(RUN.PRESETS["tiny"])
+        m, trace = RUN.run_seed(cfg, R, DEV, 0, f"/tmp/ladder_tiny_{R.name}", lambda s: None, reality=reality)
+        from ladder.report import aggregate, summary
+        assert "## Drive" in summary(m, "tiny") and len(trace) == 1 + 120 * len(R.tour), R.name
+        summary(aggregate([{k: v for k, v in m.items() if k not in ("train", "sizes", "finetune_lr", "rung", "family")}] * 2), "agg")
+
+
+if __name__ == "__main__":
+    import time
+    names = [n for n in list(globals()) if n.startswith("test_") or (n.startswith("slow_") and "--slow" in sys.argv)]
+    failed = 0
+    for n in names:
+        t0 = time.time()
+        try:
+            note = globals()[n]() or ""
+            print(f"ok    {n}  ({time.time() - t0:.1f}s) {note}")
+        except Exception as e:                                         # keep going: show every failure
+            failed += 1
+            print(f"FAIL  {n}: {type(e).__name__}: {e}")
+    print(f"{len(names) - failed}/{len(names)} passed on {DEV}")
+    sys.exit(1 if failed else 0)

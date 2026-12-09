@@ -1,0 +1,1276 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Thruster World</title>
+<meta name="claude:search" content="Thruster World is an interactive physics viewer. A small craft flies between waypoints in a 2D world while hidden physics such as gravity, drag and thruster strength keep changing, and a stand-in learner's expectations are drawn in blue over what actually happens. A graph-paper canvas sits above a live surprise chart, belief gauges and a log of world changes. It resembles a flight instrument panel or a system identification demo.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{ /* Plan: the live range leads, instruments follow as ruled sections on paper; two columns from 900px. Ink is what happens, blue is what the learner expects. */
+  --paper:#eef1f5; --panel:#ffffff; --ink:#121926; --ink-2:#586273; --rule:#e1e6ec; --rule-2:#c0c8d3; --belief:#257de0;
+  --good:#0aac23; --warn:#fbb315; --crit:#dc3c3d; color-scheme:light;
+  --display:"Chakra Petch","Eurostile","Trebuchet MS",system-ui,sans-serif; --body:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif }
+@media (prefers-color-scheme:dark){ :root:not([data-theme="light"]){ --paper:#0b1017; --panel:#131a24; --ink:#e9eef5; --ink-2:#97a3b5; --rule:#212b39; --rule-2:#3a4658; --belief:#338ced; color-scheme:dark } }
+:root[data-theme="dark"]{ --paper:#0b1017; --panel:#131a24; --ink:#e9eef5; --ink-2:#97a3b5; --rule:#212b39; --rule-2:#3a4658; --belief:#338ced; color-scheme:dark }
+*{box-sizing:border-box} html,body{margin:0} [hidden]{display:none!important}
+body{background:var(--paper);color:var(--ink);font:400 15px/1.45 var(--body);-webkit-text-size-adjust:100%}
+h1,h2{font-family:var(--display);margin:0;text-wrap:balance} p{margin:0} button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:2px solid var(--belief);outline-offset:2px}
+.num{font-variant-numeric:tabular-nums}
+.eyebrow{font:600 11px/1.2 var(--display);letter-spacing:.14em;text-transform:uppercase;color:var(--ink-2)}
+.muted{color:var(--ink-2);font-size:13px}
+.wrap{max-width:1080px;margin:0 auto;padding:14px 16px 36px}
+.cols{display:grid;gap:18px;grid-template-columns:minmax(0,1fr)}
+@media (min-width:900px){ .cols{grid-template-columns:minmax(0,520px) minmax(0,1fr);gap:32px;align-items:start} .col-a{position:sticky;top:14px} }
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<style>
+.top{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin-bottom:10px}
+.top h1{font-size:27px;font-weight:700;letter-spacing:.02em;text-transform:uppercase;line-height:1.05;margin-top:4px}
+.lede{max-width:60ch;margin-bottom:14px}
+.ghostbtn{min-height:40px;padding:0 14px;border:1px solid var(--rule-2);border-radius:6px;background:var(--panel);font-weight:500;display:inline-flex;align-items:center;gap:8px;white-space:nowrap}
+.ghostbtn svg{width:12px;height:12px;fill:currentColor}
+</style>
+<header class="top">
+  <div>
+    <div class="eyebrow" id="rung-label">Rung 0</div>
+    <h1>Thruster World</h1>
+  </div>
+  <button class="ghostbtn" id="pause" type="button" aria-pressed="false"><svg viewBox="0 0 12 12" aria-hidden="true"><path id="pause-icon" d="M2 1h3v10H2zM7 1h3v10H7z"/></svg><span id="pause-label">Pause</span></button>
+</header>
+<p class="lede muted">A craft flies between waypoints while the physics change underneath it. Ink shows what happens. Blue shows what the learner expects.</p>
+
+<div class="cols">
+<div class="col-a">
+
+<style>
+.range{position:relative;background:var(--panel);border:1px solid var(--rule-2);border-radius:6px;overflow:hidden}
+.range canvas{display:block;width:100%;aspect-ratio:16/18;touch-action:manipulation;cursor:crosshair}
+.placard{position:absolute;left:8px;top:8px;pointer-events:none;background:var(--panel);padding:5px 8px 4px;border-radius:4px}
+.placard strong{display:block;font:700 22px/1.1 var(--display);letter-spacing:.04em;text-transform:uppercase;margin-top:3px}
+.status{position:absolute;right:10px;top:10px;display:inline-flex;align-items:center;gap:7px;padding:6px 10px 6px 8px;border:1px solid var(--rule-2);border-radius:999px;background:var(--panel);font-weight:600;font-size:13px;pointer-events:none}
+.status svg{width:14px;height:14px;display:none}
+.status[data-state="locked"] .i-locked,.status[data-state="recognized"] .i-recognized,.status[data-state="learning"] .i-learning,.status[data-state="surprised"] .i-surprised{display:block}
+.scale{position:absolute;left:8px;bottom:8px;pointer-events:none;font-size:11px;color:var(--ink-2);background:var(--panel);padding:4px 6px 2px;border-radius:4px}
+.scale i{display:block;height:5px;border:1px solid var(--ink-2);border-top:0;margin-bottom:3px}
+.hint{position:absolute;right:8px;bottom:8px;pointer-events:none;font-size:12px;color:var(--ink-2);background:var(--panel);padding:2px 6px;border-radius:4px}
+.key{display:flex;flex-wrap:wrap;gap:4px 14px;margin:8px 2px 0;font-size:12.5px;color:var(--ink-2)}
+.key span{display:inline-flex;align-items:center;gap:6px}
+.key svg{width:16px;height:12px;flex:none}
+</style>
+<section aria-labelledby="world-name">
+  <div class="range">
+    <canvas id="world" tabindex="0" role="img" aria-label="Top-down view of the craft, its trail, the target and the learner's expected position. Tap or click to move the target. Arrow keys nudge it."></canvas>
+    <div class="placard"><span class="eyebrow">World</span><strong id="world-name">Earth</strong></div>
+    <div class="status" id="status" data-state="learning" role="status" aria-live="polite">
+      <svg class="i-locked" viewBox="0 0 14 14" aria-hidden="true"><circle cx="7" cy="7" r="7" fill="var(--good)"/><path d="M3.8 7.2l2.2 2.2 4.2-4.6" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <svg class="i-recognized" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 1h8v12L7 9.8 3 13z" fill="var(--good)"/></svg>
+      <svg class="i-learning" viewBox="0 0 14 14" aria-hidden="true"><circle cx="7" cy="7" r="5.9" fill="none" stroke="var(--warn)" stroke-width="2.2"/><path d="M7 1.1a5.9 5.9 0 0 1 0 11.8z" fill="var(--warn)"/></svg>
+      <svg class="i-surprised" viewBox="0 0 14 14" aria-hidden="true"><path d="M7 .8l6.6 12.2H.4z" fill="var(--crit)"/><path d="M7 5v4.2" stroke="#fff" stroke-width="1.7" stroke-linecap="round"/><circle cx="7" cy="11" r=".9" fill="#fff"/></svg>
+      <span id="status-label">Learning</span>
+    </div>
+    <div class="scale" aria-hidden="true"><i id="scale-bar"></i>2 m</div>
+    <div class="hint" id="hint">Tap or click to move the target</div>
+  </div>
+  <div class="key" aria-label="Legend">
+    <span><svg viewBox="0 0 16 12" aria-hidden="true"><circle cx="8" cy="6" r="4.5" fill="var(--ink)"/></svg>Craft and trail</span>
+    <span><svg viewBox="0 0 16 12" aria-hidden="true"><circle cx="8" cy="6" r="4.5" fill="none" stroke="var(--belief)" stroke-width="2"/></svg>Where it expected to be</span>
+    <span><svg viewBox="0 0 16 12" aria-hidden="true"><circle cx="2.5" cy="6" r="1.5" fill="var(--belief)"/><circle cx="8" cy="6" r="1.5" fill="var(--belief)"/><circle cx="13.5" cy="6" r="1.5" fill="var(--belief)"/></svg>Path it expects to fly</span>
+    <span><svg viewBox="0 0 16 12" aria-hidden="true"><circle cx="8" cy="6" r="3.6" fill="none" stroke="var(--ink-2)" stroke-width="1.2"/><path d="M8 0v3M8 9v3M2 6h3M11 6h3" stroke="var(--ink-2)" stroke-width="1.2"/></svg>Target</span>
+  </div>
+</section>
+
+<style>
+.sec{border-top:1px solid var(--rule-2);padding-top:12px;margin-top:18px}
+.sec-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-bottom:8px}
+.sec-head h2{font:600 12px/1.2 var(--display);letter-spacing:.14em;text-transform:uppercase}
+.readout{font-weight:600;font-size:17px}
+.readout small{font-weight:400;font-size:12px;color:var(--ink-2)}
+.chart{background:var(--panel);border:1px solid var(--rule);border-radius:6px}
+.chart canvas{display:block;width:100%;height:132px;touch-action:pan-y}
+.cap{margin-top:6px}
+</style>
+<section class="sec" aria-labelledby="h-surprise">
+  <div class="sec-head">
+    <h2 id="h-surprise">Surprise</h2>
+    <div class="readout num"><span id="surprise-now">0.00</span> <small>m/s²</small></div>
+  </div>
+  <div class="chart"><canvas id="chart" role="img" aria-label="Line chart of surprise over the last 30 seconds, with a marker at each change of world. The log of world changes below gives the same events as a table."></canvas></div>
+  <p class="cap muted">Acceleration the learner did not predict, over the last 30 seconds. Above the dashed line (0.9 m/s²) it counts as surprised.</p>
+</section>
+
+</div>
+<div class="col-b">
+
+<style>
+.chips{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.chip{min-height:42px;padding:6px 8px;border:1px solid var(--rule-2);border-radius:6px;background:var(--panel);font-weight:500;font-size:14px;line-height:1.15;text-align:center}
+.chip[aria-pressed="true"],.seg button[aria-checked="true"]{background:var(--ink);border-color:var(--ink);color:var(--panel);font-weight:600}
+.row{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:10px}
+.row p{flex:1;min-width:0}
+.switch{min-height:40px;padding:0 12px 0 10px;border:1px solid var(--rule-2);border-radius:999px;background:var(--panel);display:inline-flex;align-items:center;gap:8px;font-weight:500;font-size:13.5px;white-space:nowrap;flex:none}
+.switch i{width:26px;height:14px;border-radius:7px;background:var(--rule-2);position:relative;flex:none}
+.switch i::after{content:"";position:absolute;top:2px;left:2px;width:10px;height:10px;border-radius:50%;background:var(--panel)}
+.switch[aria-pressed="true"] i{background:var(--ink)} .switch[aria-pressed="true"] i::after{left:14px}
+</style>
+<style>
+.seg.two{grid-template-columns:repeat(2,minmax(0,1fr))}
+.scrub{flex:1;min-width:0;accent-color:var(--ink);height:28px}
+.chip:disabled{opacity:.5;cursor:default} .chip[aria-pressed="true"]:disabled{opacity:1}
+</style>
+<section class="sec" aria-labelledby="h-source" style="margin-top:0">
+  <div class="sec-head"><h2 id="h-source">Source</h2><span class="muted" id="source-note">Simulated live in this page</span></div>
+  <div class="seg two" role="radiogroup" aria-labelledby="h-source" id="sources">
+    <button type="button" role="radio" data-source="live" aria-checked="true">Live stand-in</button>
+    <button type="button" role="radio" data-source="replay" aria-checked="false">Recorded run</button>
+  </div>
+  <div id="replay-box" hidden>
+    <div class="chips" id="samples" style="margin-top:10px">
+      <button class="chip" type="button" data-sample="sample-run.json" aria-pressed="false">Rung 0 sample</button>
+      <button class="chip" type="button" data-sample="sample-rung1.json" aria-pressed="false">Rung 1 sample</button>
+      <button class="chip" type="button" data-sample="sample-rung2.json" aria-pressed="false">Rung 2 sample</button>
+    </div>
+    <div class="row"><input class="scrub" type="range" id="scrub" min="0" max="100" step="1" value="0" aria-label="Position in the recording"><span class="num muted" id="scrub-time">0.0 / 0 s</span></div>
+    <div class="row"><p class="muted" id="run-note">No run loaded yet.</p><button class="ghostbtn" id="file-btn" type="button">Load a run file</button><input type="file" id="file" accept=".json,application/json" hidden></div>
+  </div>
+</section>
+
+<section class="sec" aria-labelledby="h-world">
+  <div class="sec-head"><h2 id="h-world">World</h2><span class="muted">Hidden from the learner</span></div>
+  <div class="chips" id="chips">
+    <button class="chip" type="button" data-world="0" aria-pressed="true">Earth</button>
+    <button class="chip" type="button" data-world="1" aria-pressed="false">Moon</button>
+    <button class="chip" type="button" data-world="2" aria-pressed="false">Deep water</button>
+    <button class="chip" type="button" data-world="3" aria-pressed="false">Crosswind</button>
+    <button class="chip" type="button" data-world="4" aria-pressed="false">Heavy load</button>
+    <button class="chip" type="button" data-world="5" aria-pressed="false">Tether</button>
+  </div>
+  <div class="chips" id="rchips" hidden></div>
+  <div class="row">
+    <p class="muted" id="world-note">The baseline: firm gravity, light drag.</p>
+    <button class="switch" id="tour" type="button" aria-pressed="true"><i aria-hidden="true"></i>Auto-tour</button>
+  </div>
+</section>
+
+<style>
+.tag{font:600 10.5px/1 var(--display);letter-spacing:.12em;text-transform:uppercase;border:1px solid var(--rule-2);border-radius:4px;padding:4px 6px;color:var(--ink-2)}
+.seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border:1px solid var(--rule-2);border-radius:6px;overflow:hidden;background:var(--panel)}
+.seg button{min-height:46px;padding:6px 6px;border:0;border-left:1px solid var(--rule-2);background:transparent;font-weight:500;font-size:14px;line-height:1.15}
+.seg button:first-child{border-left:0}
+.tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:14px}
+.tile .v{font-weight:600;font-size:24px;line-height:1.15;margin-top:2px}
+.tile .l{font-size:13px;font-weight:500}
+.tile .s{font-size:12px;color:var(--ink-2)}
+</style>
+<section class="sec" aria-labelledby="h-learner">
+  <div class="sec-head"><h2 id="h-learner">Learner</h2><span class="tag" id="learner-tag">Stand-in</span></div>
+  <div class="chips" id="learner-chips" hidden></div>
+  <div class="seg" role="radiogroup" aria-labelledby="h-learner" id="modes">
+    <button type="button" role="radio" data-mode="frozen" aria-checked="false">Frozen</button>
+    <button type="button" role="radio" data-mode="adapt" aria-checked="false">Adapts</button>
+    <button type="button" role="radio" data-mode="remember" aria-checked="true">Adapts + remembers</button>
+  </div>
+  <div class="row">
+    <p class="muted" id="mode-note">Keeps what it learns about each world. Familiar worlds click back in.</p>
+    <button class="ghostbtn" id="wipe" type="button">Wipe it</button>
+  </div>
+  <div class="tiles">
+    <div class="tile"><div class="l">Locked</div><div class="v" id="stat-lock">–</div><div class="s">of the last minute</div></div>
+    <div class="tile"><div class="l" id="tile2-label">Waypoint miss</div><div class="v" id="stat-miss">–</div><div class="s" id="tile2-sub">average of recent arrivals</div></div>
+  </div>
+</section>
+
+<style>
+.bkey{display:flex;gap:14px;font-size:12.5px;color:var(--ink-2);margin-bottom:6px;flex-wrap:wrap}
+.bkey span{display:inline-flex;align-items:center;gap:6px}
+.bkey .d{width:10px;height:10px;border-radius:50%;background:var(--belief)} .bkey .t{width:2px;height:13px;background:var(--ink)}
+.belief{display:grid;grid-template-columns:86px minmax(0,1fr) 104px;align-items:center;gap:10px;min-height:38px}
+.belief .n{font-weight:500;font-size:13.5px;line-height:1.2} .belief .n small{display:block;font-weight:400;font-size:11.5px;color:var(--ink-2)}
+.track{position:relative;height:18px}
+.track::before{content:"";position:absolute;left:0;right:0;top:7px;height:4px;border-radius:2px;background:var(--rule-2)}
+.track .z{position:absolute;top:3px;width:1px;height:12px;background:var(--ink-2);opacity:.6}
+.track .t{position:absolute;top:0;width:2px;height:18px;margin-left:-1px;background:var(--ink);z-index:2}
+.track .d{position:absolute;top:3px;width:12px;height:12px;margin-left:-6px;border-radius:50%;background:var(--belief);box-shadow:0 0 0 2px var(--paper)}
+.belief .val{text-align:right;font-size:14px;font-weight:600;white-space:nowrap} .belief .val small{font-weight:400;font-size:12px;color:var(--ink-2)}
+</style>
+<section class="sec" aria-labelledby="h-beliefs">
+  <div class="sec-head"><h2 id="h-beliefs">What it believes</h2><span class="muted" id="mem-count">Remembers 0 worlds</span></div>
+  <div class="bkey"><span><i class="d"></i><span id="bkey-learned">Learned</span></span><span><i class="t"></i>True, never shown to the learner</span></div>
+  <div class="belief"><div class="n">Thrust<small>m/s² at full</small></div><div class="track"><i class="z" id="z0"></i><i class="t" id="t0"></i><i class="d" id="d0"></i></div><div class="val num"><span id="v0">–</span> <small id="w0"></small></div></div>
+  <div class="belief"><div class="n">Drag<small>per second</small></div><div class="track"><i class="z" id="z1"></i><i class="t" id="t1"></i><i class="d" id="d1"></i></div><div class="val num"><span id="v1">–</span> <small id="w1"></small></div></div>
+  <div class="belief"><div class="n">Pull down<small>m/s²</small></div><div class="track"><i class="z" id="z2"></i><i class="t" id="t2"></i><i class="d" id="d2"></i></div><div class="val num"><span id="v2">–</span> <small id="w2"></small></div></div>
+  <div class="belief"><div class="n">Pull right<small>m/s²</small></div><div class="track"><i class="z" id="z3"></i><i class="t" id="t3"></i><i class="d" id="d3"></i></div><div class="val num"><span id="v3">–</span> <small id="w3"></small></div></div>
+</section>
+
+<style>
+.log{width:100%;border-collapse:collapse;font-size:13.5px}
+.log th{font:600 10.5px/1.2 var(--display);letter-spacing:.12em;text-transform:uppercase;color:var(--ink-2);text-align:left;padding:0 8px 6px 0}
+.log td{padding:7px 8px 7px 0;border-top:1px solid var(--rule);vertical-align:top}
+.log td:first-child{font-weight:500;white-space:nowrap} .log th:last-child,.log td:last-child{text-align:right;padding-right:0;white-space:nowrap}
+.foot{margin-top:18px;max-width:62ch}
+</style>
+<section class="sec" aria-labelledby="h-log">
+  <div class="sec-head"><h2 id="h-log">World changes</h2><span class="muted">Newest first</span></div>
+  <table class="log">
+    <thead><tr><th scope="col">World</th><th scope="col">What happened</th><th scope="col">Relock</th></tr></thead>
+    <tbody id="log"><tr><td>Earth</td><td>Surprised, learning</td><td class="num">–</td></tr></tbody>
+  </table>
+  <p class="muted cap">Relock is the time from first surprise to a steady lock.</p>
+  <p class="muted foot" id="foot">The learner on this page is a stand-in for the neural model. It is a small online estimator with four weights that change in proportion to surprise, plus a bank of remembered worlds. Every number here describes the stand-in.</p>
+</section>
+
+</div>
+</div>
+</div>
+
+<script id="core">
+/* Thruster World core: physics, sensors, controller, stand-in learner. No DOM. */
+(function (root) {
+  'use strict';
+
+  var DT = 1 / 60;                 // one tick, seconds
+  var W = 16, H = 18;              // world size, metres
+  var RADIUS = 0.45;               // craft radius, metres
+  var SIGMA_V = 0.015;             // velocity sensor noise, m/s
+  var SIGMA_P = 0.008;             // position sensor noise, m
+  var R_MEAS = 2 * SIGMA_V * SIGMA_V / (DT * DT); // noise of one differenced sample, (m/s^2)^2
+  var NWIN = 12;                   // surprise window, ticks (0.2 s)
+  var T_HI = 0.9, T_LO = 0.5;      // surprise thresholds, m/s^2
+  var LOCK_TICKS = 24;             // quiet ticks needed to call it locked (0.4 s)
+  var HORIZON = 36;                // ghost looks this many ticks ahead (0.6 s)
+  var BUF = 32;                    // sample ring size
+
+  // alpha: acceleration at full thrust (m/s^2). beta: drag rate (1/s).
+  // gx, gy: steady pull (m/s^2, y up). tether: spring pull toward centre (1/s^2).
+  var WORLDS = [
+    { id: 'earth',  name: 'Earth',      note: 'The baseline: firm gravity, light drag.',            alpha: 20, beta: 0.5,  gx: 0, gy: -9.8, tether: 0 },
+    { id: 'moon',   name: 'Moon',       note: 'Weak gravity and almost no drag.',                   alpha: 20, beta: 0.05, gx: 0, gy: -1.6, tether: 0 },
+    { id: 'deep',   name: 'Deep water', note: 'Heavy drag, nearly weightless, soft thrusters.',     alpha: 10, beta: 3.0,  gx: 0, gy: -0.6, tether: 0 },
+    { id: 'wind',   name: 'Crosswind',  note: 'Earth with a steady sideways push.',                 alpha: 20, beta: 0.5,  gx: 5, gy: -9.8, tether: 0 },
+    { id: 'heavy',  name: 'Heavy load', note: 'Earth with a payload: thrusters feel weaker.',       alpha: 13, beta: 0.3,  gx: 0, gy: -9.8, tether: 0 },
+    { id: 'tether', name: 'Tether',     note: 'A pull that grows with distance from the centre.',   alpha: 20, beta: 0.5,  gx: 0, gy: -9.8, tether: 0.9 }
+  ];
+  var TOUR = ['moon', 'earth', 'deep', 'moon', 'wind', 'earth', 'heavy', 'deep', 'tether', 'earth'];
+  var TOUR_DWELL = 7.5;            // seconds per world on the tour
+
+  var PRIOR = [12, 0.6, 0, -4];    // what the learner assumes before any data
+  // Plasticity. Q is added to the estimate covariance every tick.
+  var Q_BASE  = [3e-4, 3e-6, 3e-5, 3e-5];
+  var Q_GATED = [2.5e-2, 3e-4, 2.5e-3, 2.5e-3];
+  var P_GATED = [0.4, 0.011, 0.064, 0.064];   // floor applied when surprise opens the gate
+  var P_CALM  = [0.05, 0.0012, 0.008, 0.008]; // confidence after a successful recall
+  var P_MAX   = [4, 0.05, 1, 1];
+  var TH_MIN  = [2, 0, -30, -30], TH_MAX = [60, 10, 30, 30];
+  var MEM_SCALE = [2.5, 0.35, 1.2, 1.2];      // how different two remembered worlds must be
+  var MEM_CAP = 8;
+
+  function mulberry32(a) {
+    return function () {
+      a |= 0; a = a + 0x6D2B79F5 | 0;
+      var t = Math.imul(a ^ a >>> 15, 1 | a);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+
+  function createSim(opts) {
+    opts = opts || {};
+    var rand = mulberry32(opts.seed != null ? opts.seed : (Math.random() * 2147483647) | 0);
+    var spare = null;
+    function gauss() {
+      if (spare !== null) { var s0 = spare; spare = null; return s0; }
+      var u, v, r;
+      do { u = rand() * 2 - 1; v = rand() * 2 - 1; r = u * u + v * v; } while (r >= 1 || r === 0);
+      var f = Math.sqrt(-2 * Math.log(r) / r);
+      spare = v * f; return u * f;
+    }
+
+    var S = {
+      t: 0, step: 0, world: 0,
+      p: [W / 2, H / 2], v: [0, 0], u: [0, 0],
+      pm: [W / 2, H / 2], vm: [0, 0],
+      target: [W / 2, H / 2 + 2],
+      patrol: true, holdUntil: 0, nextTargetT: 2.2,
+      tour: opts.tour !== false, tourIdx: 0, nextSwitchT: TOUR_DWELL,
+      mode: opts.mode || 'remember',
+      theta: PRIOR.slice(), P: null,
+      gate: true, state: 'surprised', hi: 0, lo: 0,
+      onsetT: 0, onsetStep: 0, recalled: false, recalledId: -1, recallT: -1,
+      lockedSince: -1, pathSinceLock: 0, lastStoreT: 0,
+      surprise: 0, ghost: null, ghostErr: 0,
+      memories: [], memSeq: 0, activeMem: -1, episodeMem: -1, blocked: {},
+      events: [], bumps: 0
+    };
+
+    var vhat = [0, 0], vmPrev = [0, 0];
+    var buf = [], bufN = 0;         // ring of samples
+    for (var i = 0; i < BUF; i++) buf.push({ ux: 0, uy: 0, vx: 0, vy: 0, dx: 0, dy: 0, step: -1 });
+    var rolls = [];
+    var lockRing = new Uint8Array(3600), misses = [], targetSetT = 0;
+    function noteArrival() {
+      if (S.t - targetSetT >= 2.6) { misses.push(Math.hypot(S.p[0] - S.target[0], S.p[1] - S.target[1])); if (misses.length > 8) misses.shift(); }
+      targetSetT = S.t;
+    }
+    function lockedShare() {
+      var n = Math.min(S.step, lockRing.length); if (n < 60) return null;
+      var sum = 0; for (var i = 0; i < n; i++) sum += lockRing[i];
+      return sum / n;
+    }
+    function missAvg() {
+      if (!misses.length) return null;
+      var a = 0; for (var i = 0; i < misses.length; i++) a += misses[i];
+      return a / misses.length;
+    }
+
+    function diag(d) { return [[d[0], 0, 0, 0], [0, d[1], 0, 0], [0, 0, d[2], 0], [0, 0, 0, d[3]]]; }
+    S.P = diag(P_GATED);
+    S.events.unshift({ world: 0, t0: 0, kind: 'working', relock: null, peak: 0, n: 0 });
+
+    function measure() {
+      S.pm[0] = S.p[0] + SIGMA_P * gauss(); S.pm[1] = S.p[1] + SIGMA_P * gauss();
+      S.vm[0] = S.v[0] + SIGMA_V * gauss(); S.vm[1] = S.v[1] + SIGMA_V * gauss();
+    }
+    measure(); vmPrev[0] = S.vm[0]; vmPrev[1] = S.vm[1]; vhat[0] = S.vm[0]; vhat[1] = S.vm[1];
+
+    function control(px, py, vx, vy, th, out) {
+      var kp = 5, kd = 4.2;
+      var ax = kp * (S.target[0] - px) - kd * vx, ay = kp * (S.target[1] - py) - kd * vy;
+      var an = Math.hypot(ax, ay); if (an > 16) { ax *= 16 / an; ay *= 16 / an; }
+      var al = Math.max(3, th[0]);
+      var ux = (ax - th[2] + th[1] * vx) / al, uy = (ay - th[3] + th[1] * vy) / al;
+      var un = Math.hypot(ux, uy); if (un > 1) { ux /= un; uy /= un; }
+      out[0] = ux; out[1] = uy;
+    }
+
+    function kf(phi, y) {
+      var P = S.P, th = S.theta, Pp = [0, 0, 0, 0], i, j, Sv = R_MEAS, pred = 0;
+      for (i = 0; i < 4; i++) { for (j = 0; j < 4; j++) Pp[i] += P[i][j] * phi[j]; }
+      for (i = 0; i < 4; i++) { Sv += phi[i] * Pp[i]; pred += phi[i] * th[i]; }
+      var e = y - pred;
+      for (i = 0; i < 4; i++) { var K = Pp[i] / Sv; th[i] += K * e; for (j = 0; j < 4; j++) P[i][j] -= K * Pp[j]; }
+      return e;
+    }
+
+    function tidyP(q) {
+      var P = S.P, i, j;
+      for (i = 0; i < 4; i++) for (j = i + 1; j < 4; j++) { var m = 0.5 * (P[i][j] + P[j][i]); P[i][j] = m; P[j][i] = m; }
+      for (i = 0; i < 4; i++) {
+        P[i][i] += q[i];
+        if (P[i][i] < 1e-9) P[i][i] = 1e-9;
+        if (P[i][i] > P_MAX[i]) { var sc = Math.sqrt(P_MAX[i] / P[i][i]); for (j = 0; j < 4; j++) { P[i][j] *= sc; P[j][i] *= sc; } }
+        if (S.theta[i] < TH_MIN[i]) S.theta[i] = TH_MIN[i];
+        if (S.theta[i] > TH_MAX[i]) S.theta[i] = TH_MAX[i];
+      }
+    }
+
+    function openGate() {
+      S.gate = true;
+      for (var i = 0; i < 4; i++) if (S.P[i][i] < P_GATED[i]) S.P[i][i] = P_GATED[i];
+    }
+
+    // How badly parameters th explain the last n samples: RMS of the unexplained
+    // acceleration over chunks of `chunk` ticks (differenced sensor noise telescopes away).
+    function residual(th, n, chunk) {
+      n = Math.min(n, bufN, BUF); if (n < chunk) return Infinity;
+      var chunks = Math.floor(n / chunk), sum = 0, c, k;
+      for (c = 0; c < chunks; c++) {
+        var rx = 0, ry = 0;
+        for (k = 0; k < chunk; k++) {
+          var s = buf[((S.step - 1 - c * chunk - k) % BUF + BUF) % BUF];
+          rx += s.dx - DT * (th[0] * s.ux - th[1] * s.vx + th[2]);
+          ry += s.dy - DT * (th[0] * s.uy - th[1] * s.vy + th[3]);
+        }
+        rx /= chunk * DT; ry /= chunk * DT;
+        sum += rx * rx + ry * ry;
+      }
+      return Math.sqrt(sum / chunks);
+    }
+
+    function memDist(a, b) {
+      var d = 0;
+      for (var i = 0; i < 4; i++) {
+        var sc = MEM_SCALE[i]; if (i === 1) sc += 0.125 * (a[1] + b[1]);
+        var z = (a[i] - b[i]) / sc; d += z * z;
+      }
+      return Math.sqrt(d);
+    }
+
+    function storeMemory() {
+      var best = -1, bd = Infinity, i;
+      for (i = 0; i < S.memories.length; i++) { var d = memDist(S.memories[i].theta, S.theta); if (d < bd) { bd = d; best = i; } }
+      var cur = -1;
+      for (i = 0; i < S.memories.length; i++) if (S.memories[i].id === S.activeMem) cur = i;
+      var hit = -1;
+      if (cur >= 0 && (S.episodeMem === S.activeMem || memDist(S.memories[cur].theta, S.theta) < 2.2)) hit = cur;
+      else if (best >= 0 && bd < 1.3) hit = best;
+      if (hit >= 0) {
+        var m = S.memories[hit];
+        for (i = 0; i < 4; i++) m.theta[i] += 0.5 * (S.theta[i] - m.theta[i]);
+        m.lastT = S.t; S.activeMem = m.id; S.episodeMem = m.id;
+      } else {
+        if (S.memories.length >= MEM_CAP) {
+          var old = 0; for (i = 1; i < S.memories.length; i++) if (S.memories[i].lastT < S.memories[old].lastT) old = i;
+          S.memories.splice(old, 1);
+        }
+        var nm = { id: ++S.memSeq, theta: S.theta.slice(), lastT: S.t, madeT: S.t };
+        S.memories.push(nm); S.activeMem = nm.id; S.episodeMem = nm.id;
+      }
+    }
+
+    function tryRecall() {
+      var n = Math.min(S.step - S.onsetStep, 24);
+      if (n < 12) return false;
+      var cur = residual(S.theta, n, 6), best = null, br = Infinity;
+      for (var i = 0; i < S.memories.length; i++) {
+        var m = S.memories[i];
+        if (S.blocked[m.id] && S.blocked[m.id] > S.t) continue;
+        var r = residual(m.theta, n, 6);
+        if (r < br) { br = r; best = m; }
+      }
+      if (best && br < 0.6 && br < 0.5 * cur) {
+        S.theta = best.theta.slice(); S.P = diag(P_CALM);
+        S.gate = false; S.recalled = true; S.recalledId = best.id; S.recallT = S.t; S.activeMem = best.id; S.episodeMem = best.id;
+        best.lastT = S.t;
+        return true;
+      }
+      return false;
+    }
+
+    function pickTarget() {
+      var x, y, tries = 0;
+      noteArrival();
+      do { x = 2.6 + rand() * (W - 5.2); y = 3 + rand() * (H - 6); tries++; }
+      while (Math.hypot(x - S.target[0], y - S.target[1]) < 4.5 && tries < 30);
+      S.target[0] = x; S.target[1] = y;
+      S.nextTargetT = S.t + 3.1 + rand() * 0.9;
+    }
+
+    function setWorld(idx, byUser) {
+      if (idx === S.world) return;
+      S.world = idx;
+      S.events.unshift({ world: idx, t0: S.t, kind: S.state === 'surprised' ? 'working' : 'pending', relock: null, peak: 0, n: 0 });
+      if (S.events.length > 12) S.events.pop();
+      if (S.t >= S.holdUntil) pickTarget();   // probe move so the change shows up
+      if (byUser) S.tour = false;
+    }
+
+    function setMode(mode) {
+      if (mode === S.mode) return;
+      S.mode = mode;
+      if (mode === 'frozen') { S.gate = false; }
+      else if (S.state === 'surprised') { openGate(); S.onsetT = S.t; S.onsetStep = S.step; S.recalled = false; S.lo = 0; }
+    }
+
+    function setTarget(x, y) {
+      noteArrival();
+      S.target[0] = Math.min(W - 1.2, Math.max(1.2, x));
+      S.target[1] = Math.min(H - 1.2, Math.max(1.2, y));
+      S.holdUntil = S.t + 8; S.nextTargetT = S.holdUntil;
+    }
+
+    function wipe() {
+      S.theta = PRIOR.slice(); S.P = diag(P_GATED);
+      S.memories = []; S.activeMem = -1; S.episodeMem = -1; S.blocked = {};
+      S.state = 'surprised'; S.gate = S.mode !== 'frozen'; S.hi = 0; S.lo = 0;
+      S.onsetT = S.t; S.onsetStep = S.step; S.recalled = false;
+      S.events = [{ world: S.world, t0: S.t, kind: 'working', relock: null, peak: 0, n: 0 }];
+      misses.length = 0; lockRing.fill(0);
+    }
+
+    function trueTheta(out) {          // what the learner would ideally believe right now
+      var w = WORLDS[S.world];
+      out[0] = w.alpha; out[1] = w.beta;
+      out[2] = w.gx - w.tether * (S.p[0] - W / 2);
+      out[3] = w.gy - w.tether * (S.p[1] - H / 2);
+      return out;
+    }
+
+    var uTmp = [0, 0];
+    function step() {
+      var w = WORLDS[S.world], th = S.theta, i;
+
+      // schedule
+      if (S.tour && S.t >= S.nextSwitchT) {
+        var id = TOUR[S.tourIdx % TOUR.length]; S.tourIdx++;
+        S.nextSwitchT = S.t + TOUR_DWELL;
+        for (i = 0; i < WORLDS.length; i++) if (WORLDS[i].id === id) { setWorld(i, false); break; }
+        w = WORLDS[S.world];
+      }
+      if (S.patrol && S.t >= S.holdUntil && S.t >= S.nextTargetT) pickTarget();
+
+      // 1. act on what the learner believes
+      control(S.pm[0], S.pm[1], S.vm[0], S.vm[1], th, uTmp);
+      var ux = uTmp[0], uy = uTmp[1];
+      S.u[0] = ux; S.u[1] = uy;
+
+      // 2. start a prediction from here with today's beliefs
+      rolls.push({ px: S.pm[0], py: S.pm[1], vx: S.vm[0], vy: S.vm[1], a: th[0], b: th[1], gx: th[2], gy: th[3], age: 0 });
+
+      // 3. the real world moves
+      var ax = w.alpha * ux - w.beta * S.v[0] + w.gx - w.tether * (S.p[0] - W / 2);
+      var ay = w.alpha * uy - w.beta * S.v[1] + w.gy - w.tether * (S.p[1] - H / 2);
+      S.v[0] += DT * ax; S.v[1] += DT * ay;
+      var px0 = S.p[0], py0 = S.p[1];
+      S.p[0] += DT * S.v[0]; S.p[1] += DT * S.v[1];
+      if (S.p[0] < RADIUS) { S.p[0] = RADIUS; if (S.v[0] < 0) { S.v[0] = 0; S.bumps++; } }
+      if (S.p[0] > W - RADIUS) { S.p[0] = W - RADIUS; if (S.v[0] > 0) { S.v[0] = 0; S.bumps++; } }
+      if (S.p[1] < RADIUS) { S.p[1] = RADIUS; if (S.v[1] < 0) { S.v[1] = 0; S.bumps++; } }
+      if (S.p[1] > H - RADIUS) { S.p[1] = H - RADIUS; if (S.v[1] > 0) { S.v[1] = 0; S.bumps++; } }
+      S.pathSinceLock += Math.hypot(S.p[0] - px0, S.p[1] - py0);
+
+      // 4. sense
+      vmPrev[0] = S.vm[0]; vmPrev[1] = S.vm[1];
+      measure();
+      S.t += DT; S.step++;
+
+      // 5. learn from the sample just lived
+      var dx = S.vm[0] - vmPrev[0], dy = S.vm[1] - vmPrev[1];
+      var smp = buf[(S.step - 1) % BUF];
+      smp.ux = ux; smp.uy = uy; smp.vx = vhat[0]; smp.vy = vhat[1]; smp.dx = dx; smp.dy = dy; smp.step = S.step - 1;
+      if (bufN < BUF) bufN++;
+      var predX = th[0] * ux - th[1] * vhat[0] + th[2], predY = th[0] * uy - th[1] * vhat[1] + th[3];
+      if (S.mode !== 'frozen') {
+        kf([ux, -vhat[0], 1, 0], dx / DT);
+        kf([uy, -vhat[1], 0, 1], dy / DT);
+        tidyP(S.gate ? Q_GATED : Q_BASE);
+        th = S.theta;
+      }
+      // regressor for the next tick: a prediction that shares no sensor noise with the next sample
+      vhat[0] = vmPrev[0] + DT * predX; vhat[1] = vmPrev[1] + DT * predY;
+
+      // 6. the ghost: where beliefs from 0.6 s ago said the craft would be now
+      for (i = 0; i < rolls.length; i++) {
+        var r = rolls[i];
+        r.vx += DT * (r.a * ux - r.b * r.vx + r.gx); r.vy += DT * (r.a * uy - r.b * r.vy + r.gy);
+        r.px += DT * r.vx; r.py += DT * r.vy; r.age++;
+      }
+      if (rolls.length && rolls[0].age >= HORIZON) {
+        var g = rolls.shift();
+        S.ghost = [g.px, g.py]; S.ghostErr = Math.hypot(g.px - S.pm[0], g.py - S.pm[1]);
+      }
+
+      // 7. surprise and the lock state
+      var s = residual(th, NWIN, NWIN), warm = isFinite(s); if (!warm) s = 0;
+      S.surprise = s;
+      lockRing[S.step % lockRing.length] = S.state === 'locked' ? 1 : 0;
+      var ev = S.events[0];
+      if (s > ev.peak) ev.peak = s;
+      if (S.state === 'locked') {
+        S.hi = s > T_HI ? S.hi + 1 : 0;
+        if (S.hi >= 3) {
+          S.state = 'surprised'; S.hi = 0; S.lo = 0; S.episodeMem = -1;
+          S.onsetT = S.t; S.onsetStep = S.step - 3; S.recalled = false;
+          if (S.recallT >= 0 && S.t - S.recallT < 1.0 && S.recalledId >= 0) S.blocked[S.recalledId] = S.t + 4;
+          if (S.mode !== 'frozen') openGate();
+          if (ev.kind === 'learned' || ev.kind === 'recognized' || ev.kind === 'fits') ev.n++;
+          ev.kind = 'working';
+        } else if (S.mode === 'remember' && S.lockedSince >= 0 && S.t - S.lockedSince > 2.5 &&
+                   S.pathSinceLock > 4 && S.t - S.lastStoreT > 0.5) {
+          storeMemory(); S.lastStoreT = S.t;
+        }
+        if (ev.kind === 'pending' && S.t - ev.t0 > 2.5) ev.kind = 'unnoticed';
+      } else {
+        if (S.mode === 'remember' && !S.recalled) tryRecall();
+        S.lo = (warm && s < T_LO) ? S.lo + 1 : 0;
+        if (S.lo >= LOCK_TICKS) {
+          S.state = 'locked'; S.lo = 0; S.gate = false;
+          S.lockedSince = S.t; S.pathSinceLock = 0;
+          var took = Math.max(0, S.t - LOCK_TICKS * DT - S.onsetT);
+          ev.kind = S.mode === 'frozen' ? 'fits' : (S.recalled ? 'recognized' : 'learned');
+          if (ev.relock === null) ev.relock = took;
+          ev.last = took;
+        }
+      }
+    }
+
+    // The path the learner expects to fly from here, by its own beliefs.
+    function plan(n, every) {
+      var th = S.theta, px = S.pm[0], py = S.pm[1], vx = S.vm[0], vy = S.vm[1], out = [], o = [0, 0];
+      for (var k = 1; k <= n; k++) {
+        control(px, py, vx, vy, th, o);
+        vx += DT * (th[0] * o[0] - th[1] * vx + th[2]); vy += DT * (th[0] * o[1] - th[1] * vy + th[3]);
+        px += DT * vx; py += DT * vy;
+        if (k % every === 0) out.push(px, py);
+      }
+      return out;
+    }
+
+    S.stepSim = step; S.setWorld = setWorld; S.setMode = setMode; S.setTarget = setTarget;
+    S.wipe = wipe; S.plan = plan; S.trueTheta = trueTheta; S.lockedShare = lockedShare; S.missAvg = missAvg;
+    return S;
+  }
+
+  var Core = {
+    DT: DT, W: W, H: H, RADIUS: RADIUS, T_HI: T_HI, T_LO: T_LO, HORIZON: HORIZON,
+    WORLDS: WORLDS, TOUR: TOUR, TOUR_DWELL: TOUR_DWELL, createSim: createSim
+  };
+  root.ThrusterCore = Core;
+  if (typeof module !== 'undefined' && module.exports) module.exports = Core;
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+</script>
+<script>
+(function () {
+  'use strict';
+  var C = window.ThrusterCore, DT = C.DT, W = C.W, H = C.H, WORLDS = C.WORLDS;
+  function $(id) { return document.getElementById(id); }
+  var cvW = $('world'), cvC = $('chart');
+  var sim, rp = null, source = 'live', running = true, lastTs = 0, acc = 0, ticks = 0, frame = 0;
+  var HIST = 30, hist = [], markers = [], trail = [], lastEvent = null, recogHold = 0;
+  var yMax = 2, hoverX = null, col = {}, bodyFont = 'sans-serif', scrubbing = false;
+  var shown = {}, chartCache = { k: -2, L: -1, pts: [] };
+
+  var MODE_NOTES = {
+    frozen: 'Weights fixed where they are. It can be surprised, never corrected.',
+    adapt: 'Learns each world from scratch on every visit.',
+    remember: 'Keeps what it learns about each world. Familiar worlds click back in.'
+  };
+  var SHORT = { kalman: 'Kalman', mlp: 'No memory', gru: 'GRU', transformer: 'Transformer', finetune: 'Fine-tuned',
+    'fast-hebb': 'Fast Hebbian', 'fast-hebb+bank': 'Hebbian + bank', 'fast-rls': 'Fast RLS', 'fast-rls+bank': 'RLS + bank',
+    'fast-hebb-nogate': 'Hebbian, no gate', 'kalman+bank': 'Kalman + bank', 'fast-diag': 'Fast diagonal', 'fast-diag+bank': 'Diagonal + bank',
+    'looped-3': 'Looped core', 'looped-3-halt': 'Looped, halting', 'fast-rls-sparse': 'RLS, sparse', 'fast-rls-sparse+bank': 'Sparse + bank',
+    'fast-rls-ternary': 'RLS, ternary', 'fast-rls-ternary+bank': 'Ternary + bank', 'fast-rls-untrained': 'RLS, untrained' };
+  var LEARNER_NOTES = {
+    kalman: 'Knows the form of the training physics and fits the numbers. The ceiling inside that family, blind outside it.',
+    mlp: 'A net with no memory at all. It is meant to fail.',
+    gru: 'A frozen recurrent net that adapts inside its hidden state.',
+    transformer: 'A frozen transformer that adapts inside a 3.2 second context window.',
+    finetune: 'The no-memory net with every weight nudged by gradient steps as it flies.',
+    'fast-hebb': 'Slow features with a fast readout written by a local Hebbian rule.',
+    'fast-hebb+bank': 'The Hebbian fast-weight learner with a bank of remembered worlds.',
+    'fast-rls': 'Slow features with a fast readout written by recursive least squares.',
+    'fast-rls+bank': 'The least-squares fast-weight learner with a bank of remembered worlds.',
+    'fast-hebb-nogate': 'The Hebbian fast-weight learner with its surprise gate removed.',
+    'kalman+bank': 'The Kalman filter with a bank of remembered worlds. The ceiling for remembering.',
+    'fast-diag': 'Slow features with a fast readout written by a local rule that scales each input line by its own running variance.',
+    'fast-diag+bank': 'The diagonal-rule fast-weight learner with a bank of remembered worlds.',
+    'looped-3': 'A frozen recurrent core that applies the same weights three times per tick.',
+    'looped-3-halt': 'The looped core, allowed to stop early once it has settled.',
+    'fast-rls-sparse': 'The least-squares fast-weight learner with features from routed blocks, two of 32 awake per input.',
+    'fast-rls-sparse+bank': 'The sparse-block learner with a bank of remembered worlds.',
+    'fast-rls-ternary': 'The sparse-block learner with weights rounded to -1, 0 or +1.',
+    'fast-rls-ternary+bank': 'The ternary-block learner with a bank of remembered worlds.',
+    'fast-rls-untrained': 'A control: the least-squares fast-weight learner with slow features that were never trained.'
+  };
+  var STANDIN_NOTE = 'The learner on this page is a stand-in for the neural model. It is a small online estimator with four weights that change in proportion to surprise, plus a bank of remembered worlds. Every number here describes the stand-in.';
+  var ROWS = [
+    { min: 0, max: 25, f: function (th) { return th[0]; }, dp: 1 },
+    { min: 0, max: 4, f: function (th) { return th[1]; }, dp: 2 },
+    { min: -2, max: 14, f: function (th) { return -th[3]; }, dp: 1 },
+    { min: -8, max: 8, f: function (th) { return th[2]; }, dp: 1 }
+  ];
+
+  function readColors() {
+    var cs = getComputedStyle(document.documentElement);
+    ['paper', 'panel', 'ink', 'ink-2', 'rule', 'rule-2', 'belief'].forEach(function (k) { col[k] = cs.getPropertyValue('--' + k).trim(); });
+    bodyFont = cs.getPropertyValue('--body').trim() || 'sans-serif';
+  }
+
+  function fit(cv) {
+    var r = cv.getBoundingClientRect(), dpr = Math.min(window.devicePixelRatio || 1, 3);
+    var w = Math.max(1, Math.round(r.width * dpr)), h = Math.max(1, Math.round(r.height * dpr));
+    if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+    return { w: r.width, h: r.height, dpr: dpr };
+  }
+
+  /* ---------- live source ---------- */
+  function tick() {
+    sim.stepSim(); ticks++;
+    if (sim.events[0] !== lastEvent) {
+      lastEvent = sim.events[0];
+      markers.push({ t: lastEvent.t0, name: WORLDS[lastEvent.world].name });
+      if (markers.length > 16) markers.shift();
+    }
+    if (ticks % 2 === 0) {
+      hist.push({ t: sim.t, s: sim.surprise });
+      while (hist.length && hist[0].t < sim.t - HIST - 0.5) hist.shift();
+      trail.push(sim.p[0], sim.p[1]);
+      if (trail.length > 150) trail.splice(0, 2);
+    }
+    if (sim.recalled && sim.t - sim.recallT < DT * 1.5) recogHold = sim.t + 1.3;
+  }
+
+  /* ---------- recorded source ---------- */
+  // rows[0] is a header; every later row is one tick:
+  // [t, world, px, py, vx, vy, ux, uy, tx, ty, ax, ay,  then per learner: ax, ay, alpha, beta, gx, gy]
+  function createReplay(rows) {
+    var head = rows && rows[0];
+    if (!head || head.format !== 'thruster-trace-1' || !head.learners || rows.length < 20) throw new Error('That file is not a Thruster World run.');
+    var N = rows.length - 1, dt = head.dt, base = head.columns.length, per = head.per_learner.length, nL = head.learners.length;
+    var HZ = Math.round(0.6 / dt), OX = W / 2, OY = H / 2, S = [], GX = [], GY = [], changes = [], k, j, L;
+    var thCol = head.heading ? head.columns.indexOf('th') : -1;
+    for (L = 0; L < nL; L++) {
+      var o = base + L * per, s = new Float32Array(N), gx = new Float32Array(N), gy = new Float32Array(N);
+      for (k = 0; k < N; k++) {
+        var ex = 0, ey = 0, n = 0;
+        for (j = Math.max(0, k - 3); j <= k; j++) { ex += rows[j + 1][o] - rows[j + 1][10]; ey += rows[j + 1][o + 1] - rows[j + 1][11]; n++; }
+        s[k] = Math.hypot(ex / n, ey / n);                    // unexplained acceleration over the last 0.2 s
+        var j0 = Math.max(0, k - HZ), r0 = rows[j0 + 1], vx = r0[4], vy = r0[5], px = r0[2], py = r0[3];
+        for (j = j0; j < k; j++) { vx += dt * rows[j + 1][o]; vy += dt * rows[j + 1][o + 1]; px += dt * vx; py += dt * vy; }
+        gx[k] = px + OX; gy[k] = py + OY;                     // where its last 0.6 s of predictions put the craft
+      }
+      S.push(s); GX.push(gx); GY.push(gy);
+    }
+    for (k = 0; k < N; k++) if (k === 0 || rows[k + 1][1] !== rows[k][1]) changes.push({ t: k === 0 ? 0 : rows[k + 1][0] - dt, name: head.worlds[rows[k + 1][1]].name });
+
+    var lock = new Uint8Array(N), hi = 0, lo = 0, onsetT = 0;
+    var R = { DT: dt, N: N, head: head, S: S, changes: changes, OX: OX, OY: OY, k: -1, L: 0, t: 0, world: rows[1][1],
+      p: [OX, OY], p0: [OX, OY], u: [0, 0], target: [OX, OY], ghost: null, ghost0: null, surprise: 0, theta: [0, 0, 0, 0],
+      state: 'surprised', mode: 'replay', recalled: false, recallT: -1, tour: false, memories: [], events: [],
+      th: null, th0: null, arena: head.arena || null };
+    function reset() {
+      R.k = -1; R.state = 'surprised'; hi = 0; lo = 0; onsetT = 0; R.world = rows[1][1];
+      R.events = [{ world: R.world, t0: 0, kind: 'working', relock: null, peak: 0, n: 0 }];
+      R.ghost = null; R.ghost0 = null;
+    }
+    function step() {
+      if (R.k >= N - 1) reset();
+      var k = ++R.k, r = rows[k + 1], o = base + R.L * per, s = S[R.L][k];
+      R.t = r[0];
+      if (r[1] !== R.world) {
+        R.world = r[1];
+        if (R.state === 'surprised') onsetT = R.t;
+        R.events.unshift({ world: r[1], t0: R.t, kind: R.state === 'surprised' ? 'working' : 'pending', relock: null, peak: 0, n: 0 });
+        if (R.events.length > 12) R.events.pop();
+      }
+      R.p0[0] = k ? R.p[0] : r[2] + OX; R.p0[1] = k ? R.p[1] : r[3] + OY;
+      R.p[0] = r[2] + OX; R.p[1] = r[3] + OY; R.target[0] = r[8] + OX; R.target[1] = r[9] + OY;
+      if (thCol >= 0) { R.th0 = k ? R.th : r[thCol]; R.th = r[thCol]; R.u[0] = r[6] * Math.cos(R.th); R.u[1] = r[6] * Math.sin(R.th); }   // one thruster along the heading
+      else { R.u[0] = r[6]; R.u[1] = r[7]; }
+      R.ghost0 = R.ghost; R.ghost = k >= 2 ? [GX[R.L][k], GY[R.L][k]] : null;
+      R.surprise = s; R.theta[0] = r[o + 2]; R.theta[1] = r[o + 3]; R.theta[2] = r[o + 4]; R.theta[3] = r[o + 5];
+      var ev = R.events[0]; if (s > ev.peak) ev.peak = s;
+      if (R.state === 'locked') {
+        hi = s > C.T_HI ? hi + 1 : 0;
+        if (hi >= 2) { R.state = 'surprised'; hi = 0; lo = 0; onsetT = R.t; if (ev.kind === 'learned') ev.n++; ev.kind = 'working'; }
+        else if (ev.kind === 'pending' && R.t - ev.t0 > 2.5) ev.kind = 'unnoticed';
+      } else {
+        lo = (k >= 3 && s < C.T_LO) ? lo + 1 : 0;
+        if (lo >= 8) { R.state = 'locked'; lo = 0; ev.kind = 'learned'; if (ev.relock === null) ev.relock = Math.max(0, R.t - 8 * dt - onsetT); }
+      }
+      lock[k] = R.state === 'locked' ? 1 : 0;
+    }
+    function windowMean(arr) {
+      var n = Math.min(R.k + 1, Math.round(60 / dt)); if (n < 20) return null;
+      var a = 0; for (var i = R.k - n + 1; i <= R.k; i++) a += arr[i];
+      return a / n;
+    }
+    reset();
+    R.stepSim = step;
+    R.seek = function (to) { to = Math.max(0, Math.min(N - 1, to)); reset(); while (R.k < to) step(); };
+    R.setLearner = function (i) { var at = R.k; R.L = i; R.seek(at); };
+    R.trueTheta = function (out) {
+      var w = head.worlds[R.world], r = rows[Math.max(0, R.k) + 1];
+      out[0] = w.alpha; out[1] = w.beta; out[2] = w.gx - (w.kappa || 0) * r[2]; out[3] = w.gy - (w.kappa || 0) * r[3];
+      return out;
+    };
+    R.lockedShare = function () { return windowMean(lock); };
+    R.meanSurprise = function () { return windowMean(S[R.L]); };
+    R.row = function (i) { return rows[i + 1]; };
+    return R;
+  }
+
+  /* ---------- what to draw this frame ---------- */
+  var view = { px: 0, py: 0, ux: 0, uy: 0, tx: 0, ty: 0, ghost: null, tether: false, plan: [], trail: [], heading: null, arena: null };
+  function buildView() {
+    if (source === 'live') {
+      view.px = sim.p[0]; view.py = sim.p[1]; view.ux = sim.u[0]; view.uy = sim.u[1]; view.tx = sim.target[0]; view.ty = sim.target[1];
+      view.ghost = sim.ghost; view.tether = WORLDS[sim.world].tether > 0; view.plan = sim.plan(72, 6); view.trail = trail;
+      view.heading = null; view.arena = null;
+      return;
+    }
+    var f = Math.max(0, Math.min(1, acc / rp.DT));
+    view.px = rp.p0[0] + (rp.p[0] - rp.p0[0]) * f; view.py = rp.p0[1] + (rp.p[1] - rp.p0[1]) * f;
+    view.ux = rp.u[0]; view.uy = rp.u[1]; view.tx = rp.target[0]; view.ty = rp.target[1];
+    view.ghost = !rp.ghost ? null : (rp.ghost0 ? [rp.ghost0[0] + (rp.ghost[0] - rp.ghost0[0]) * f, rp.ghost0[1] + (rp.ghost[1] - rp.ghost0[1]) * f] : rp.ghost);
+    view.tether = (rp.head.worlds[rp.world].kappa || 0) > 0; view.plan = []; view.arena = rp.arena;
+    if (rp.th === null) view.heading = null;
+    else { var dth = Math.atan2(Math.sin(rp.th - rp.th0), Math.cos(rp.th - rp.th0)); view.heading = rp.th0 + dth * f; }
+    var tr = [];
+    for (var k = Math.max(0, rp.k - 50); k < rp.k; k++) { var r = rp.row(k); tr.push(r[2] + rp.OX, r[3] + rp.OY); }
+    tr.push(view.px, view.py); view.trail = tr;
+  }
+
+  function chartData() {
+    if (source === 'live') return { now: sim.t, pts: hist, marks: markers };
+    if (chartCache.k !== rp.k || chartCache.L !== rp.L) {
+      var pts = [], s = rp.S[rp.L];
+      for (var k = Math.max(0, rp.k - Math.round(HIST / rp.DT)); k <= rp.k; k++) pts.push({ t: rp.row(k)[0], s: s[k] });
+      chartCache = { k: rp.k, L: rp.L, pts: pts };
+    }
+    return { now: rp.t, pts: chartCache.pts, marks: rp.changes };
+  }
+
+  /* ---------- world view ---------- */
+  function drawWorld() {
+    var m = fit(cvW), ctx = cvW.getContext('2d'), k = m.w / W, i;
+    function X(x) { return x * k; }
+    function Y(y) { return m.h - y * k; }
+    ctx.setTransform(m.dpr, 0, 0, m.dpr, 0, 0);
+    ctx.clearRect(0, 0, m.w, m.h);
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+
+    // graph paper, one square per metre
+    ctx.lineWidth = 1;
+    for (i = 1; i < W; i++) { ctx.globalAlpha = i % 4 === 0 ? 0.75 : 0.7; ctx.strokeStyle = i % 4 === 0 ? col['rule-2'] : col.rule; ctx.beginPath(); ctx.moveTo(Math.round(X(i)) + 0.5, 0); ctx.lineTo(Math.round(X(i)) + 0.5, m.h); ctx.stroke(); }
+    for (i = 1; i < H; i++) { ctx.globalAlpha = i % 4 === 0 ? 0.75 : 0.7; ctx.strokeStyle = i % 4 === 0 ? col['rule-2'] : col.rule; ctx.beginPath(); ctx.moveTo(0, Math.round(Y(i)) + 0.5); ctx.lineTo(m.w, Math.round(Y(i)) + 0.5); ctx.stroke(); }
+    ctx.globalAlpha = 1;
+
+    var px = X(view.px), py = Y(view.py);
+
+    // walls and floor, where the world has them
+    if (view.arena) {
+      var wl = X(W / 2 - view.arena[0]), wr = X(W / 2 + view.arena[0]), fl = Y(H / 2 + view.arena[1]);
+      ctx.strokeStyle = col.ink; ctx.lineWidth = 2; ctx.globalAlpha = 0.75;
+      ctx.beginPath(); ctx.moveTo(wl, 0); ctx.lineTo(wl, fl); ctx.lineTo(wr, fl); ctx.lineTo(wr, 0); ctx.stroke(); ctx.globalAlpha = 1;
+    }
+
+    // tether, when the world has one
+    if (view.tether) {
+      ctx.strokeStyle = col['ink-2']; ctx.lineWidth = 1.5; ctx.globalAlpha = 0.8;
+      ctx.beginPath(); ctx.moveTo(X(W / 2), Y(H / 2)); ctx.lineTo(px, py); ctx.stroke();
+      ctx.beginPath(); ctx.arc(X(W / 2), Y(H / 2), 4, 0, 6.2832); ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
+
+    // trail
+    var trl = view.trail, n = trl.length / 2;
+    ctx.strokeStyle = col.ink; ctx.lineWidth = 2;
+    for (i = 1; i < n; i++) {
+      ctx.globalAlpha = 0.04 + 0.42 * (i / n);
+      ctx.beginPath(); ctx.moveTo(X(trl[2 * i - 2]), Y(trl[2 * i - 1])); ctx.lineTo(X(trl[2 * i]), Y(trl[2 * i + 1])); ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+
+    // the path the learner expects to fly
+    var plan = view.plan;
+    ctx.fillStyle = col.belief;
+    for (i = 0; i < plan.length; i += 2) {
+      ctx.globalAlpha = 0.95 - 0.6 * (i / plan.length);
+      ctx.beginPath(); ctx.arc(X(plan[i]), Y(plan[i + 1]), 1.9, 0, 6.2832); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    // target
+    var tx = X(view.tx), ty = Y(view.ty), tr = 0.5 * k;
+    ctx.strokeStyle = col['ink-2']; ctx.lineWidth = 1.4;
+    ctx.beginPath(); ctx.arc(tx, ty, tr, 0, 6.2832); ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(tx - tr - 5, ty); ctx.lineTo(tx - tr + 4, ty); ctx.moveTo(tx + tr - 4, ty); ctx.lineTo(tx + tr + 5, ty);
+    ctx.moveTo(tx, ty - tr - 5); ctx.lineTo(tx, ty - tr + 4); ctx.moveTo(tx, ty + tr - 4); ctx.lineTo(tx, ty + tr + 5);
+    ctx.stroke();
+
+    // thruster plume, opposite to the push
+    var ux = view.ux, uy = view.uy, un = Math.hypot(ux, uy), cr = C.RADIUS * k;
+    if (un > 0.03) {
+      var dx = -ux / un, dy = uy / un;               // canvas direction of the exhaust
+      var len = (0.3 + 1.5 * un) * k, hw = 0.27 * k;
+      var bx = px + dx * cr * 0.7, by = py + dy * cr * 0.7;
+      ctx.fillStyle = col['ink-2'];
+      ctx.globalAlpha = 0.35;
+      ctx.beginPath(); ctx.moveTo(bx - dy * hw, by + dx * hw); ctx.lineTo(bx + dx * (cr * 0.3 + len), by + dy * (cr * 0.3 + len)); ctx.lineTo(bx + dy * hw, by - dx * hw); ctx.closePath(); ctx.fill();
+      ctx.globalAlpha = 0.6;
+      ctx.beginPath(); ctx.moveTo(bx - dy * hw * 0.5, by + dx * hw * 0.5); ctx.lineTo(bx + dx * (cr * 0.3 + len * 0.55), by + dy * (cr * 0.3 + len * 0.55)); ctx.lineTo(bx + dy * hw * 0.5, by - dx * hw * 0.5); ctx.closePath(); ctx.fill();
+      ctx.globalAlpha = 1;
+    }
+
+    // where the learner expected the craft to be by now
+    var gx = null, gy = null, gr = 0.8 * k;
+    if (view.ghost) {
+      gx = X(view.ghost[0]); gy = Y(view.ghost[1]);
+      ctx.fillStyle = col.belief; ctx.globalAlpha = 0.12;
+      ctx.beginPath(); ctx.arc(gx, gy, gr, 0, 6.2832); ctx.fill(); ctx.globalAlpha = 1;
+    }
+
+    // craft
+    ctx.fillStyle = col.panel; ctx.beginPath(); ctx.arc(px, py, cr + 2, 0, 6.2832); ctx.fill();
+    ctx.fillStyle = col.ink; ctx.beginPath(); ctx.arc(px, py, cr, 0, 6.2832); ctx.fill();
+    if (view.heading === null) { ctx.fillStyle = col.panel; ctx.beginPath(); ctx.arc(px, py, cr * 0.28, 0, 6.2832); ctx.fill(); }
+    else {      // a notch showing which way the craft points
+      ctx.strokeStyle = col.panel; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(px, py);
+      ctx.lineTo(px + Math.cos(view.heading) * cr * 0.9, py - Math.sin(view.heading) * cr * 0.9); ctx.stroke();
+    }
+
+    if (gx !== null) {
+      ctx.strokeStyle = col.belief; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(gx, gy, gr, 0, 6.2832); ctx.stroke();
+      var gd = Math.hypot(gx - px, gy - py);
+      if (gd > gr * 0.6) {
+        ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(gx, gy); ctx.lineTo(px, py); ctx.stroke();
+        ctx.fillStyle = col.belief; ctx.beginPath(); ctx.arc(gx, gy, 2.6, 0, 6.2832); ctx.fill();
+      }
+    }
+  }
+
+  /* ---------- surprise chart ---------- */
+  function niceMax(v) {
+    var steps = [2, 5, 10, 15, 20, 30, 40];
+    for (var i = 0; i < steps.length; i++) if (v <= steps[i]) return steps[i];
+    return 60;
+  }
+  function drawChart() {
+    var m = fit(cvC), ctx = cvC.getContext('2d'), i, cd = chartData(), pts = cd.pts, marks = cd.marks;
+    ctx.setTransform(m.dpr, 0, 0, m.dpr, 0, 0);
+    ctx.clearRect(0, 0, m.w, m.h);
+    var L = 34, Rr = 12, T = 20, B = 20, pw = m.w - L - Rr, ph = m.h - T - B;
+    var now = cd.now, t0 = now - HIST, mx = 0;
+    for (i = 0; i < pts.length; i++) if (pts[i].t >= t0 && pts[i].s > mx) mx = pts[i].s;
+    var goal = niceMax(mx * 1.08);
+    yMax += (goal - yMax) * 0.14; if (Math.abs(goal - yMax) < 0.02) yMax = goal;
+    function px(t) { return L + (t - t0) / HIST * pw; }
+    function py(v) { return T + ph - Math.min(v, yMax) / yMax * ph; }
+
+    ctx.font = '400 10.5px ' + bodyFont; ctx.textBaseline = 'middle';
+    var ticksY = [0, goal / 2, goal];
+    for (i = 0; i < ticksY.length; i++) {
+      if (ticksY[i] > yMax * 1.001) continue;
+      var yy = Math.round(py(ticksY[i])) + 0.5;
+      ctx.strokeStyle = i === 0 ? col['rule-2'] : col.rule; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(L, yy); ctx.lineTo(L + pw, yy); ctx.stroke();
+      ctx.fillStyle = col['ink-2']; ctx.textAlign = 'right';
+      ctx.fillText(String(ticksY[i]), L - 6, yy);
+    }
+    ctx.textAlign = 'left'; ctx.fillText('30 s ago', L, m.h - 8);
+    ctx.textAlign = 'right'; ctx.fillText('now', L + pw, m.h - 8);
+
+    // the level that counts as surprised
+    var thy = Math.round(py(C.T_HI)) + 0.5;
+    ctx.strokeStyle = col['ink-2']; ctx.globalAlpha = 0.7; ctx.setLineDash([3, 3]);
+    ctx.beginPath(); ctx.moveTo(L, thy); ctx.lineTo(L + pw, thy); ctx.stroke();
+    ctx.setLineDash([]); ctx.globalAlpha = 1;
+
+    // world changes
+    var lastRight = -1e9;
+    ctx.textBaseline = 'alphabetic';
+    for (i = 0; i < marks.length; i++) {
+      var mk = marks[i]; if (mk.t < t0 || mk.t > now) continue;
+      var mxp = Math.round(px(mk.t)) + 0.5;
+      ctx.strokeStyle = col['rule-2']; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(mxp, T - 4); ctx.lineTo(mxp, T + ph); ctx.stroke();
+      var tw = ctx.measureText(mk.name).width, lx = mxp + 3;
+      if (lx + tw > m.w - 2) continue;
+      if (lx < lastRight + 6) continue;
+      ctx.fillStyle = col['ink-2']; ctx.textAlign = 'left'; ctx.fillText(mk.name, lx, T - 7);
+      lastRight = lx + tw;
+    }
+
+    // area, line, endpoint
+    var first = -1;
+    for (i = 0; i < pts.length; i++) if (pts[i].t >= t0) { first = i; break; }
+    if (first >= 0 && pts.length - first > 1) {
+      ctx.beginPath(); ctx.moveTo(px(pts[first].t), py(0));
+      for (i = first; i < pts.length; i++) ctx.lineTo(px(pts[i].t), py(pts[i].s));
+      ctx.lineTo(px(pts[pts.length - 1].t), py(0)); ctx.closePath();
+      ctx.fillStyle = col.belief; ctx.globalAlpha = 0.1; ctx.fill(); ctx.globalAlpha = 1;
+      ctx.beginPath();
+      for (i = first; i < pts.length; i++) { if (i === first) ctx.moveTo(px(pts[i].t), py(pts[i].s)); else ctx.lineTo(px(pts[i].t), py(pts[i].s)); }
+      ctx.strokeStyle = col.belief; ctx.lineWidth = 2; ctx.lineJoin = 'round'; ctx.stroke();
+      var e = pts[pts.length - 1];
+      ctx.fillStyle = col.panel; ctx.beginPath(); ctx.arc(px(e.t), py(e.s), 6, 0, 6.2832); ctx.fill();
+      ctx.fillStyle = col.belief; ctx.beginPath(); ctx.arc(px(e.t), py(e.s), 4, 0, 6.2832); ctx.fill();
+    }
+
+    // crosshair readout
+    if (hoverX !== null && first >= 0) {
+      var ht = t0 + (Math.min(L + pw, Math.max(L, hoverX)) - L) / pw * HIST, best = first;
+      for (i = first; i < pts.length; i++) if (Math.abs(pts[i].t - ht) < Math.abs(pts[best].t - ht)) best = i;
+      var hp = pts[best], hx = Math.round(px(hp.t)) + 0.5;
+      ctx.strokeStyle = col['ink-2']; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(hx, T); ctx.lineTo(hx, T + ph); ctx.stroke();
+      ctx.fillStyle = col.panel; ctx.beginPath(); ctx.arc(hx, py(hp.s), 6, 0, 6.2832); ctx.fill();
+      ctx.fillStyle = col.belief; ctx.beginPath(); ctx.arc(hx, py(hp.s), 4, 0, 6.2832); ctx.fill();
+      var a = hp.s.toFixed(2) + ' m/s²', b = '  ' + (now - hp.t).toFixed(1) + ' s ago';
+      ctx.font = '600 12px ' + bodyFont; var aw = ctx.measureText(a).width;
+      ctx.font = '400 12px ' + bodyFont; var bw = ctx.measureText(b).width;
+      var bxw = aw + bw + 16, bx = hx + 8; if (bx + bxw > m.w - 2) bx = hx - 8 - bxw;
+      ctx.fillStyle = col.panel; ctx.strokeStyle = col['rule-2'];
+      ctx.beginPath(); ctx.rect(Math.round(bx) + 0.5, T + 2.5, bxw, 22); ctx.fill(); ctx.stroke();
+      ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+      ctx.fillStyle = col.ink; ctx.font = '600 12px ' + bodyFont; ctx.fillText(a, bx + 8, T + 14);
+      ctx.fillStyle = col['ink-2']; ctx.font = '400 12px ' + bodyFont; ctx.fillText(b, bx + 8 + aw, T + 14);
+    }
+  }
+
+  /* ---------- panels ---------- */
+  var STATUS_TEXT = { locked: 'Locked', recognized: 'Recognized', learning: 'Learning', surprised: 'Surprised' };
+  function statusKey() {
+    if (source === 'replay') return rp.state === 'locked' ? 'locked' : 'surprised';
+    if (sim.state === 'locked') return sim.t < recogHold ? 'recognized' : 'locked';
+    if (sim.mode === 'frozen') return 'surprised';
+    return sim.recalled ? 'recognized' : 'learning';
+  }
+  function outcome(ev) {
+    var more = ev.n ? ', lost lock ' + ev.n + '×' : '';
+    if (source === 'replay') {
+      switch (ev.kind) {
+        case 'pending': return 'Just changed';
+        case 'working': return ev.relock === null ? 'Surprised' : 'Surprised again' + more;
+        case 'learned': return 'Locked on' + more;
+        case 'unnoticed': return 'No surprise so far';
+      }
+      return '';
+    }
+    switch (ev.kind) {
+      case 'pending': return 'Just changed';
+      case 'working': return sim.mode === 'frozen' ? 'Surprised, cannot adapt' : (ev.relock === null ? 'Surprised, learning' : 'Relearning as it moves' + more);
+      case 'learned': return 'Learned it from scratch' + more;
+      case 'recognized': return 'Recognized it' + more;
+      case 'fits': return 'Matches its frozen beliefs';
+      case 'unnoticed': return 'No surprise so far';
+    }
+    return '';
+  }
+  var LATER_NOTES = {
+    thick: 'Drag that grows with the square of speed. Never trained on.',
+    skew: 'The thruster points off the heading, so thrust also pushes sideways. Never trained on.',
+    couple: 'Thrust also twists the craft. Never trained on.',
+    ice: 'Earth with almost no grip on the floor. Never trained on.',
+    bouncy: 'Earth with a floor and walls that barely damp a bounce. Never trained on.'
+  };
+  function worldInfo() {
+    if (source === 'live') { var w = WORLDS[sim.world]; return { key: 'l' + sim.world, name: w.name, note: w.note, chip: sim.world }; }
+    var h = rp.head.worlds[rp.world], note = LATER_NOTES[h.id] || 'A world from the recording.';
+    for (var i = 0; i < WORLDS.length; i++) if (WORLDS[i].id === h.id) note = WORLDS[i].note;
+    return { key: 'r' + rp.world, name: h.name, note: note, chip: rp.world };
+  }
+
+  var truth = [0, 0, 0, 0];
+  function fmt(v, dp) { var t = v.toFixed(dp); return parseFloat(t) === 0 ? (0).toFixed(dp) : t; }
+  function pct(v, r) { return Math.min(100, Math.max(0, (v - r.min) / (r.max - r.min) * 100)) + '%'; }
+  function updatePanels(slow) {
+    var src = source === 'live' ? sim : rp, i;
+    var key = statusKey();
+    if (key !== shown.status) { shown.status = key; $('status').setAttribute('data-state', key); $('status-label').textContent = STATUS_TEXT[key]; }
+    var wi = worldInfo();
+    if (wi.key !== shown.world) {
+      shown.world = wi.key;
+      $('world-name').textContent = wi.name; $('world-note').textContent = wi.note;
+      var chips = $(source === 'live' ? 'chips' : 'rchips').children;
+      for (i = 0; i < chips.length; i++) chips[i].setAttribute('aria-pressed', String(i === wi.chip));
+    }
+    if (source === 'live') {
+      if (sim.mode !== shown.mode) {
+        shown.mode = sim.mode; $('mode-note').textContent = MODE_NOTES[sim.mode];
+        var ms = $('modes').children;
+        for (i = 0; i < ms.length; i++) ms[i].setAttribute('aria-checked', String(ms[i].getAttribute('data-mode') === sim.mode));
+      }
+      if (sim.tour !== shown.tour) { shown.tour = sim.tour; $('tour').setAttribute('aria-pressed', String(sim.tour)); }
+    } else if (rp.L !== shown.learner) {
+      shown.learner = rp.L;
+      var lc = $('learner-chips').children, ln = rp.head.learners[rp.L];
+      for (i = 0; i < lc.length; i++) lc[i].setAttribute('aria-pressed', String(i === rp.L));
+      $('mode-note').textContent = LEARNER_NOTES[ln.id] || ln.name || ln.id;
+      $('mem-count').textContent = ln.name || ln.id;
+    }
+
+    src.trueTheta(truth);
+    for (i = 0; i < 4; i++) {
+      var r = ROWS[i], lv = r.f(src.theta), tv = r.f(truth);
+      $('d' + i).style.left = pct(lv, r); $('t' + i).style.left = pct(tv, r);
+      if (slow) { $('v' + i).textContent = fmt(lv, r.dp); $('w' + i).textContent = 'true ' + fmt(tv, r.dp); }
+    }
+    if (!slow) return;
+
+    $('surprise-now').textContent = src.surprise.toFixed(2);
+    var ls = src.lockedShare();
+    $('stat-lock').textContent = ls === null ? '–' : Math.round(ls * 100) + '%';
+    if (source === 'live') {
+      var ma = sim.missAvg();
+      $('stat-miss').textContent = ma === null ? '–' : ma.toFixed(2) + ' m';
+      if (sim.memories.length !== shown.mem) {
+        shown.mem = sim.memories.length;
+        $('mem-count').textContent = 'Remembers ' + shown.mem + (shown.mem === 1 ? ' world' : ' worlds');
+      }
+    } else {
+      var msu = rp.meanSurprise();
+      $('stat-miss').textContent = msu === null ? '–' : msu.toFixed(2) + ' m/s²';
+      if (!scrubbing) $('scrub').value = rp.k;
+      $('scrub-time').textContent = rp.t.toFixed(1) + ' / ' + (rp.N * rp.DT).toFixed(0) + ' s';
+    }
+    var rows = src.events.slice(0, 5), sig = source;
+    for (i = 0; i < rows.length; i++) sig += rows[i].world + '|' + outcome(rows[i]) + '|' + (rows[i].relock === null ? '' : rows[i].relock.toFixed(1)) + ';';
+    if (sig !== shown.log) {
+      shown.log = sig;
+      var tb = $('log'); tb.textContent = '';
+      rows.forEach(function (ev) {
+        var tr = document.createElement('tr'), a = document.createElement('td'), b = document.createElement('td'), d = document.createElement('td');
+        a.textContent = source === 'live' ? WORLDS[ev.world].name : rp.head.worlds[ev.world].name; b.textContent = outcome(ev);
+        d.textContent = ev.relock === null ? '–' : ev.relock.toFixed(1) + ' s'; d.className = 'num';
+        tr.appendChild(a); tr.appendChild(b); tr.appendChild(d); tb.appendChild(tr);
+      });
+    }
+  }
+
+  /* ---------- switching between the live stand-in and a recorded run ---------- */
+  function setSource(next) {
+    source = next; acc = 0; hoverX = null; shown = {}; yMax = 2;
+    var live = next === 'live', i;
+    $('modes').hidden = !live; $('wipe').hidden = !live; $('tour').hidden = !live; $('learner-chips').hidden = live;
+    if (!live) $('replay-box').hidden = false;
+    $('chips').hidden = !live; $('rchips').hidden = live;       // a recording brings its own list of worlds
+    var ss = $('sources').children;
+    for (i = 0; i < ss.length; i++) ss[i].setAttribute('aria-checked', String(ss[i].getAttribute('data-source') === next));
+    $('source-note').textContent = live ? 'Simulated live in this page' : 'Played back from a training run';
+    $('rung-label').textContent = live || !rp.head.rung ? 'Rung 0' : 'Rung ' + String(rp.head.rung).replace('rung', '');
+    $('learner-tag').textContent = live ? 'Stand-in' : 'Recorded';
+    $('hint').textContent = live ? 'Tap or click to move the target' : 'Recorded flight';
+    $('bkey-learned').textContent = live ? 'Learned' : 'Read off by probing the learner';
+    $('tile2-label').textContent = live ? 'Waypoint miss' : 'Mean surprise';
+    $('tile2-sub').textContent = live ? 'average of recent arrivals' : 'over the last minute';
+    $('foot').textContent = live ? STANDIN_NOTE : 'Every learner in this recording watched the same flight, flown by a pilot that knows nothing about the hidden physics. ' + (rp.head.note || '');
+    updatePanels(true);
+  }
+  function useRun(rows, label) {
+    rp = createReplay(rows);
+    var wbox = $('rchips'); wbox.textContent = '';
+    rp.head.worlds.forEach(function (w) {
+      var c = document.createElement('button');
+      c.type = 'button'; c.className = 'chip'; c.disabled = true; c.setAttribute('aria-pressed', 'false'); c.textContent = w.name; wbox.appendChild(c);
+    });
+    var box = $('learner-chips'), pick = 0, seenRls = false; box.textContent = '';
+    rp.head.learners.forEach(function (l, i) {
+      var b = document.createElement('button');
+      b.type = 'button'; b.className = 'chip'; b.setAttribute('data-learner', String(i)); b.setAttribute('aria-pressed', 'false');
+      b.textContent = SHORT[l.id] || l.name || l.id; box.appendChild(b);
+      if (l.id === 'fast-rls+bank' || (l.id === 'fast-hebb+bank' && !seenRls)) { pick = i; if (l.id === 'fast-rls+bank') seenRls = true; }
+    });
+    rp.L = pick; rp.seek(0);
+    $('scrub').max = String(rp.N - 1);
+    $('run-note').textContent = (label ? label + '. ' : '') + (rp.head.note || 'Recorded run.');
+    setSource('replay');
+  }
+  function markSample(file) {
+    var cs = $('samples').children;
+    for (var i = 0; i < cs.length; i++) cs[i].setAttribute('aria-pressed', String(cs[i].getAttribute('data-sample') === file));
+  }
+  function loadSample(file, at) {
+    file = file || 'sample-run.json';
+    $('replay-box').hidden = false;
+    $('run-note').textContent = 'Loading the sample run.';
+    fetch(file).then(function (r) { if (!r.ok) throw new Error('missing'); return r.json(); })
+      .then(function (rows) { useRun(rows, 'Sample run'); markSample(file); if (at > 0) { rp.seek(Math.round(at / rp.DT)); updatePanels(true); } })
+      .catch(function () {
+        $('run-note').textContent = location.protocol === 'file:'
+          ? 'A page opened straight from disk cannot read its neighbours. Use Load a run file and pick ' + file + ' from the viewer folder.'
+          : 'That sample is not bundled with this copy. Load a trace.json written by the repo.';
+      });
+  }
+
+  /* ---------- loop ---------- */
+  function loop(ts) {
+    requestAnimationFrame(loop);
+    if (!lastTs) lastTs = ts;
+    var dt = Math.min(0.1, (ts - lastTs) / 1000), guard = 0; lastTs = ts;
+    if (running && !document.hidden) {
+      acc += dt;
+      if (source === 'live') { while (acc >= DT && guard < 8) { tick(); acc -= DT; guard++; } if (guard === 8) acc = 0; }
+      else if (scrubbing) acc = 0;
+      else { while (acc >= rp.DT && guard < 4) { rp.stepSim(); acc -= rp.DT; guard++; } if (guard === 4) acc = 0; }
+    }
+    frame++;
+    buildView(); drawWorld(); drawChart(); updatePanels(frame % 9 === 0);
+  }
+
+  function setRunning(on) {
+    running = on; lastTs = 0;
+    $('pause').setAttribute('aria-pressed', String(!on));
+    $('pause-label').textContent = on ? 'Pause' : 'Play';
+    $('pause-icon').setAttribute('d', on ? 'M2 1h3v10H2zM7 1h3v10H7z' : 'M2.5 1l8 5-8 5z');
+  }
+
+  function start(saved) {
+    saved = saved || {};
+    readColors();
+    sim = C.createSim({ mode: saved.mode || 'remember', tour: saved.tour !== false });
+    lastEvent = sim.events[0]; markers.push({ t: 0, name: WORLDS[0].name });
+    for (var i = 0; i < 300; i++) tick();                 // open mid-flight, with some history on the chart
+    if (typeof saved.world === 'number' && saved.world !== sim.world && WORLDS[saved.world]) sim.setWorld(saved.world, saved.tour === false);
+
+    for (var z = 0; z < 4; z++) $('z' + z).style.left = pct(0, ROWS[z]);
+    function scaleBar() { $('scale-bar').style.width = (cvW.getBoundingClientRect().width / W * 2) + 'px'; }
+    scaleBar(); window.addEventListener('resize', scaleBar);
+
+    $('chips').addEventListener('click', function (e) {
+      var b = e.target.closest('button'); if (!b || source !== 'live') return;
+      sim.setWorld(Number(b.getAttribute('data-world')), true);
+    });
+    $('modes').addEventListener('click', function (e) {
+      var b = e.target.closest('button'); if (!b) return;
+      sim.setMode(b.getAttribute('data-mode'));
+    });
+    $('tour').addEventListener('click', function () { sim.tour = !sim.tour; if (sim.tour) sim.nextSwitchT = sim.t + 1.5; });
+    $('wipe').addEventListener('click', function () { sim.wipe(); });
+    $('pause').addEventListener('click', function () { setRunning(!running); });
+
+    $('sources').addEventListener('click', function (e) {
+      var b = e.target.closest('button'); if (!b) return;
+      if (b.getAttribute('data-source') === 'live') { setSource('live'); return; }
+      if (rp) setSource('replay'); else loadSample();
+    });
+    $('samples').addEventListener('click', function (e) {
+      var b = e.target.closest('button'); if (b) loadSample(b.getAttribute('data-sample'));
+    });
+    $('learner-chips').addEventListener('click', function (e) {
+      var b = e.target.closest('button'); if (!b || !rp) return;
+      rp.setLearner(Number(b.getAttribute('data-learner')));
+    });
+    var scrub = $('scrub');
+    scrub.addEventListener('pointerdown', function () { scrubbing = true; });
+    scrub.addEventListener('input', function () { if (rp) { rp.seek(Number(scrub.value)); acc = 0; } });
+    ['pointerup', 'pointercancel', 'change', 'blur'].forEach(function (n) { scrub.addEventListener(n, function () { scrubbing = false; }); });
+    $('file-btn').addEventListener('click', function () { $('file').click(); });
+    $('file').addEventListener('change', function () {
+      var f = $('file').files && $('file').files[0]; if (!f) return;
+      var fr = new FileReader();
+      fr.onload = function () {
+        try { useRun(JSON.parse(String(fr.result)), f.name); markSample(''); }
+        catch (err) { $('run-note').textContent = (err && err.message && err.message.indexOf('Thruster') >= 0) ? err.message : 'That file could not be read as a run. Load the trace.json the repo writes.'; }
+      };
+      fr.onerror = function () { $('run-note').textContent = 'That file could not be opened.'; };
+      fr.readAsText(f);
+      $('file').value = '';
+    });
+
+    cvW.addEventListener('click', function (e) {
+      if (source !== 'live') return;
+      var r = cvW.getBoundingClientRect(), k = r.width / W;
+      sim.setTarget((e.clientX - r.left) / k, (r.bottom - e.clientY) / k);
+    });
+    cvW.addEventListener('keydown', function (e) {
+      if (source !== 'live') return;
+      var dx = e.key === 'ArrowLeft' ? -1 : e.key === 'ArrowRight' ? 1 : 0, dy = e.key === 'ArrowDown' ? -1 : e.key === 'ArrowUp' ? 1 : 0;
+      if (!dx && !dy) return;
+      e.preventDefault(); sim.setTarget(sim.target[0] + dx, sim.target[1] + dy);
+    });
+    function hover(e) { hoverX = e.clientX - cvC.getBoundingClientRect().left; }
+    cvC.addEventListener('pointermove', hover); cvC.addEventListener('pointerdown', hover);
+    cvC.addEventListener('pointerleave', function () { hoverX = null; });
+    cvC.addEventListener('pointercancel', function () { hoverX = null; });
+
+    var mq = window.matchMedia('(prefers-color-scheme: dark)');
+    if (mq.addEventListener) mq.addEventListener('change', readColors);
+    new MutationObserver(readColors).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'class', 'style'] });
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(readColors);
+
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) setRunning(false);
+    updatePanels(true);
+    requestAnimationFrame(loop);
+    var hash = location.hash.split('@');      // #rung2 opens that sample, #rung2@40 opens it 40 seconds in
+    var linked = { '#recorded': 'sample-run.json', '#rung0': 'sample-run.json', '#rung1': 'sample-rung1.json', '#rung2': 'sample-rung2.json' }[hash[0]];
+    if (saved.source === 'replay' || linked) loadSample(linked, parseFloat(hash[1]));
+  }
+
+  var hot = window.claude && window.claude.hot;
+  if (hot && hot.snapshot) hot.snapshot(function () { return sim ? { mode: sim.mode, world: sim.world, tour: sim.tour, source: source } : {}; });
+  if (hot && hot.ready) hot.ready(start); else start((hot && hot.data) || {});
+})();
+
+</script>
+</body>
+</html>

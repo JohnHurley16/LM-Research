@@ -1,0 +1,65 @@
+{
+ "steps": 400,
+ "seed": 0,
+ "pairs": 256,
+ "results": {
+  "latent": {
+   "teleport": {
+    "accuracy": 1.0,
+    "accuracy_clip": 1.0,
+    "pairs": 256
+   },
+   "reverse": {
+    "accuracy": 0.93359375,
+    "accuracy_clip": 0.83984375,
+    "pairs": 256
+   },
+   "float": {
+    "accuracy": 0.5546875,
+    "accuracy_clip": 0.7109375,
+    "pairs": 256
+   },
+   "vanish": {
+    "accuracy": 1.0,
+    "accuracy_clip": 0.96484375,
+    "pairs": 256
+   },
+   "hidden": {
+    "accuracy": 0.0,
+    "accuracy_clip": 0.0,
+    "pairs": 256
+   }
+  },
+  "pixel": {
+   "teleport": {
+    "accuracy": 1.0,
+    "accuracy_clip": 0.984375,
+    "pairs": 256
+   },
+   "reverse": {
+    "accuracy": 0.71875,
+    "accuracy_clip": 0.609375,
+    "pairs": 256
+   },
+   "float": {
+    "accuracy": 0.65234375,
+    "accuracy_clip": 0.75,
+    "pairs": 256
+   },
+   "vanish": {
+    "accuracy": 0.06640625,
+    "accuracy_clip": 0.0,
+    "pairs": 256
+   },
+   "hidden": {
+    "accuracy": 0.0,
+    "accuracy_clip": 0.0,
+    "pairs": 256
+   }
+  }
+ },
+ "encoding_rank": {
+  "latent": 10.362279919877755,
+  "pixel": 11.593785632615406
+ }
+}

@@ -1,0 +1,179 @@
+rung 0 | preset quick | device cpu | torch 2.15.0+cu132 | seeds 1
+--- seed 0 ---
+training mlp (10,178 weights, 800 steps)
+  [mlp] step      0/800  loss 0.2656  true-accel error 5.687 m/s^2  (0s)
+  [mlp] step    100/800  loss 0.0856  true-accel error 3.354 m/s^2  (4s)
+  [mlp] step    200/800  loss 0.0824  true-accel error 3.309 m/s^2  (8s)
+  [mlp] step    300/800  loss 0.0716  true-accel error 3.080 m/s^2  (13s)
+  [mlp] step    400/800  loss 0.0747  true-accel error 3.116 m/s^2  (17s)
+  [mlp] step    500/800  loss 0.0730  true-accel error 3.109 m/s^2  (21s)
+  [mlp] step    600/800  loss 0.0755  true-accel error 3.097 m/s^2  (26s)
+  [mlp] step    700/800  loss 0.0665  true-accel error 2.977 m/s^2  (30s)
+  [mlp] step    799/800  loss 0.0735  true-accel error 3.097 m/s^2  (35s)
+training gru (40,610 weights, 1500 steps)
+  [gru] step      0/1500  loss 0.2667  true-accel error 5.553 m/s^2  (0s)
+  [gru] step    187/1500  loss 0.0115  true-accel error 0.844 m/s^2  (20s)
+  [gru] step    374/1500  loss 0.0099  true-accel error 0.821 m/s^2  (40s)
+  [gru] step    561/1500  loss 0.0093  true-accel error 0.794 m/s^2  (61s)
+  [gru] step    748/1500  loss 0.0107  true-accel error 0.809 m/s^2  (81s)
+  [gru] step    935/1500  loss 0.0093  true-accel error 0.788 m/s^2  (103s)
+  [gru] step   1122/1500  loss 0.0102  true-accel error 0.801 m/s^2  (126s)
+  [gru] step   1309/1500  loss 0.0096  true-accel error 0.806 m/s^2  (148s)
+  [gru] step   1496/1500  loss 0.0097  true-accel error 0.803 m/s^2  (171s)
+  [gru] step   1499/1500  loss 0.0103  true-accel error 0.811 m/s^2  (171s)
+training transformer (104,898 weights, 1000 steps)
+  [transformer] step      0/1000  loss 0.3538  true-accel error 7.375 m/s^2  (0s)
+  [transformer] step    125/1000  loss 0.0172  true-accel error 1.273 m/s^2  (22s)
+  [transformer] step    250/1000  loss 0.0126  true-accel error 1.018 m/s^2  (43s)
+  [transformer] step    375/1000  loss 0.0131  true-accel error 0.955 m/s^2  (63s)
+  [transformer] step    500/1000  loss 0.0122  true-accel error 0.874 m/s^2  (87s)
+  [transformer] step    625/1000  loss 0.0101  true-accel error 0.798 m/s^2  (107s)
+  [transformer] step    750/1000  loss 0.0102  true-accel error 0.811 m/s^2  (127s)
+  [transformer] step    875/1000  loss 0.0107  true-accel error 0.810 m/s^2  (156s)
+  [transformer] step    999/1000  loss 0.0100  true-accel error 0.791 m/s^2  (176s)
+training fast-hebb (6,268 weights, 800 steps)
+  [fast-hebb] step      0/800  loss 0.0664  true-accel error 2.445 m/s^2  (0s)
+  [fast-hebb] step    100/800  loss 0.0132  true-accel error 1.016 m/s^2  (19s)
+  [fast-hebb] step    200/800  loss 0.0104  true-accel error 0.892 m/s^2  (36s)
+  [fast-hebb] step    300/800  loss 0.0113  true-accel error 0.883 m/s^2  (54s)
+  [fast-hebb] step    400/800  loss 0.0105  true-accel error 0.841 m/s^2  (71s)
+  [fast-hebb] step    500/800  loss 0.0110  true-accel error 0.851 m/s^2  (88s)
+  [fast-hebb] step    600/800  loss 0.0106  true-accel error 0.836 m/s^2  (106s)
+  [fast-hebb] step    700/800  loss 0.0092  true-accel error 0.773 m/s^2  (123s)
+  [fast-hebb] step    799/800  loss 0.0098  true-accel error 0.813 m/s^2  (142s)
+training fast-rls (6,268 weights, 500 steps)
+  [fast-rls] step      0/500  loss 0.0326  true-accel error 1.342 m/s^2  (0s)
+  [fast-rls] step     62/500  loss 0.0084  true-accel error 0.669 m/s^2  (19s)
+  [fast-rls] step    124/500  loss 0.0069  true-accel error 0.578 m/s^2  (36s)
+  [fast-rls] step    186/500  loss 0.0083  true-accel error 0.597 m/s^2  (57s)
+  [fast-rls] step    248/500  loss 0.0081  true-accel error 0.612 m/s^2  (76s)
+  [fast-rls] step    310/500  loss 0.0078  true-accel error 0.575 m/s^2  (93s)
+  [fast-rls] step    372/500  loss 0.0079  true-accel error 0.592 m/s^2  (111s)
+  [fast-rls] step    434/500  loss 0.0072  true-accel error 0.559 m/s^2  (130s)
+  [fast-rls] step    496/500  loss 0.0073  true-accel error 0.559 m/s^2  (147s)
+  [fast-rls] step    499/500  loss 0.0072  true-accel error 0.543 m/s^2  (148s)
+fine-tune step size 0.1 chosen from {0.02: 4.7, 0.05: 3.85, 0.1: 3.84, 0.2: nan, 0.4: nan}
+tested truth            adapt 0.00  revisit 0.00  wind 0.00  tether 0.00  thick 0.00  drive miss 0.11 m  (1s)
+tested kalman           adapt 0.91  revisit 1.03  wind 0.09  tether 0.49  thick 0.52  drive miss 0.11 m  (1s)
+tested mlp              adapt 3.13  revisit 3.37  wind 4.62  tether 3.95  thick 3.12  drive miss 0.35 m  (1s)
+tested gru              adapt 1.01  revisit 1.16  wind 0.68  tether 0.75  thick 0.73  drive miss 0.11 m  (4s)
+tested transformer      adapt 1.16  revisit 1.43  wind 0.86  tether 0.78  thick 0.67  drive miss 0.18 m  (87s)
+tested finetune         adapt 2.28  revisit 2.98  wind 1.22  tether 1.37  thick nan  drive miss 0.13 m  (12s)
+tested fast-hebb        adapt 1.16  revisit 1.51  wind 0.62  tether 0.74  thick 0.72  drive miss 0.12 m  (3s)
+tested fast-hebb+bank   adapt 1.16  revisit 1.50  wind 0.62  tether 0.74  thick 0.72  drive miss 0.12 m  (6s)
+tested fast-rls         adapt 1.07  revisit 1.34  wind 0.29  tether 0.32  thick 0.49  drive miss 0.11 m  (4s)
+tested fast-rls+bank    adapt 1.07  revisit 1.33  wind 0.29  tether 0.32  thick 0.49  drive miss 0.11 m  (7s)
+  [sleep gru] step     0/200  loss 0.0096
+  [sleep gru] step    66/200  loss 0.0083
+  [sleep gru] step   132/200  loss 0.0096
+  [sleep gru] step   198/200  loss 0.0086
+  [sleep gru] step   199/200  loss 0.0096
+slept  gru              wind 0.62  tether 0.75  thick 0.69  adapt 1.01 -> 1.01
+  [sleep transformer] step     0/200  loss 0.0102
+  [sleep transformer] step    66/200  loss 0.0084
+  [sleep transformer] step   132/200  loss 0.0095
+  [sleep transformer] step   198/200  loss 0.0088
+  [sleep transformer] step   199/200  loss 0.0093
+slept  transformer      wind 0.65  tether 0.72  thick 0.65  adapt 1.16 -> 1.18
+  [sleep fast-hebb] step     0/200  loss 0.0095
+  [sleep fast-hebb] step    66/200  loss 0.0079
+  [sleep fast-hebb] step   132/200  loss 0.0096
+  [sleep fast-hebb] step   198/200  loss 0.0087
+  [sleep fast-hebb] step   199/200  loss 0.0094
+slept  fast-hebb        wind 0.59  tether 0.67  thick 0.67  adapt 1.16 -> 1.16
+  [sleep fast-rls] step     0/200  loss 0.0075
+  [sleep fast-rls] step    66/200  loss 0.0059
+  [sleep fast-rls] step   132/200  loss 0.0075
+  [sleep fast-rls] step   198/200  loss 0.0064
+  [sleep fast-rls] step   199/200  loss 0.0074
+slept  fast-rls         wind 0.29  tether 0.31  thick 0.47  adapt 1.07 -> 1.07
+done in 985s. Results in runs/quick/summary.md; load runs/quick/trace.json in the viewer.
+rung 0 | preset quick | device cpu | torch 2.15.0+cu132 | seeds 1
+--- seed 0 ---
+loaded mlp
+loaded gru
+loaded transformer
+loaded fast-hebb
+loaded fast-rls
+fine-tune step size 0.1 chosen from {0.02: 4.91, 0.05: 3.91, 0.1: 3.43, 0.2: 4.3, 0.4: 6.81}
+tested truth            adapt 0.00  revisit 0.00  wind 0.00  tether 0.00  thick 0.00  drive miss 0.11 m  (1s)
+tested kalman           adapt 0.91  revisit 1.03  wind 0.09  tether 0.49  thick 0.52  drive miss 0.11 m  (1s)
+tested mlp              adapt 3.13  revisit 3.37  wind 4.62  tether 3.95  thick 3.12  drive miss 0.35 m  (1s)
+tested gru              adapt 1.01  revisit 1.16  wind 0.68  tether 0.75  thick 0.73  drive miss 0.11 m  (3s)
+tested transformer      adapt 1.16  revisit 1.43  wind 0.86  tether 0.78  thick 0.67  drive miss 0.18 m  (85s)
+tested finetune         adapt 2.14  revisit 2.72  wind 0.96  tether 1.07  thick 1.10  drive miss 0.13 m  (16s)
+tested fast-hebb        adapt 1.16  revisit 1.51  wind 0.62  tether 0.74  thick 0.72  drive miss 0.12 m  (2s)
+tested fast-hebb+bank   adapt 1.16  revisit 1.43  wind 0.63  tether 0.77  thick 0.75  drive miss 0.12 m  (5s)
+tested fast-rls         adapt 1.07  revisit 1.34  wind 0.29  tether 0.32  thick 0.49  drive miss 0.11 m  (4s)
+tested fast-rls+bank    adapt 1.07  revisit 1.21  wind 0.29  tether 0.33  thick 0.49  drive miss 0.11 m  (6s)
+  [sleep gru] step     0/200  loss 0.0095
+  [sleep gru] step    66/200  loss 0.0091
+  [sleep gru] step   132/200  loss 0.0081
+  [sleep gru] step   198/200  loss 0.0082
+  [sleep gru] step   199/200  loss 0.0090
+slept  gru              wind 0.62  tether 0.75  thick 0.70  adapt 1.01 -> 1.01
+  [sleep transformer] step     0/200  loss 0.0099
+  [sleep transformer] step    66/200  loss 0.0092
+  [sleep transformer] step   132/200  loss 0.0080
+  [sleep transformer] step   198/200  loss 0.0081
+  [sleep transformer] step   199/200  loss 0.0085
+slept  transformer      wind 0.64  tether 0.71  thick 0.65  adapt 1.16 -> 1.18
+  [sleep fast-hebb] step     0/200  loss 0.0092
+  [sleep fast-hebb] step    66/200  loss 0.0088
+  [sleep fast-hebb] step   132/200  loss 0.0078
+  [sleep fast-hebb] step   198/200  loss 0.0083
+  [sleep fast-hebb] step   199/200  loss 0.0085
+slept  fast-hebb        wind 0.58  tether 0.67  thick 0.67  adapt 1.16 -> 1.16
+  [sleep fast-rls] step     0/200  loss 0.0072
+  [sleep fast-rls] step    66/200  loss 0.0066
+  [sleep fast-rls] step   132/200  loss 0.0059
+  [sleep fast-rls] step   198/200  loss 0.0061
+  [sleep fast-rls] step   199/200  loss 0.0065
+slept  fast-rls         wind 0.29  tether 0.31  thick 0.47  adapt 1.07 -> 1.07
+done in 300s. Results in runs/quick/summary.md; load runs/quick/trace.json in the viewer.
+rung0 | preset quick | device cpu | torch 2.15.0+cu132 | seeds 1 | family train
+--- seed 0 ---
+loaded mlp
+loaded gru
+loaded transformer
+loaded fast-hebb
+loaded fast-rls
+fine-tune step size 0.1 chosen from {0.02: 4.91, 0.05: 3.91, 0.1: 3.43, 0.2: 4.3, 0.4: 6.81}
+tested truth             adapt 0.00/0.00  revisit 0.00  wind 0.00  tether 0.00  thick 0.00  drive 0.11 m  (1s)
+tested kalman            adapt 0.91/0.10  revisit 1.03  wind 0.09  tether 0.49  thick 0.52  drive 0.11 m  (3s)
+tested kalman+bank       adapt 0.91/0.10  revisit 0.89  wind 0.09  tether 0.49  thick 0.52  drive 0.11 m  (4s)
+tested mlp               adapt 3.13/2.99  revisit 3.37  wind 4.62  tether 3.95  thick 3.12  drive 0.35 m  (1s)
+tested finetune          adapt 2.14/1.05  revisit 2.72  wind 0.96  tether 1.07  thick 1.10  drive 0.13 m  (17s)
+tested gru               adapt 1.01/0.69  revisit 1.16  wind 0.68  tether 0.75  thick 0.73  drive 0.11 m  (3s)
+tested transformer       adapt 1.16/0.61  revisit 1.43  wind 0.86  tether 0.78  thick 0.67  drive 0.18 m  (190s)
+tested fast-hebb         adapt 1.16/0.70  revisit 1.51  wind 0.62  tether 0.74  thick 0.72  drive 0.12 m  (3s)
+tested fast-hebb+bank    adapt 1.16/0.71  revisit 1.43  wind 0.63  tether 0.77  thick 0.75  drive 0.12 m  (5s)
+tested fast-rls          adapt 1.07/0.32  revisit 1.34  wind 0.29  tether 0.32  thick 0.49  drive 0.11 m  (6s)
+tested fast-rls+bank     adapt 1.07/0.33  revisit 1.21  wind 0.29  tether 0.33  thick 0.49  drive 0.11 m  (7s)
+  [sleep gru] step     0/200  loss 0.0095
+  [sleep gru] step    66/200  loss 0.0091
+  [sleep gru] step   132/200  loss 0.0081
+  [sleep gru] step   198/200  loss 0.0082
+  [sleep gru] step   199/200  loss 0.0090
+slept  gru               wind 0.64 -> 0.62  tether 0.77 -> 0.75  thick 0.71 -> 0.70  adapt 1.01 -> 1.01
+  [sleep transformer] step     0/200  loss 0.0099
+  [sleep transformer] step    66/200  loss 0.0092
+  [sleep transformer] step   132/200  loss 0.0080
+  [sleep transformer] step   198/200  loss 0.0081
+  [sleep transformer] step   199/200  loss 0.0085
+slept  transformer       wind 0.83 -> 0.64  tether 0.79 -> 0.71  thick 0.67 -> 0.65  adapt 1.16 -> 1.18
+  [sleep fast-hebb] step     0/200  loss 0.0092
+  [sleep fast-hebb] step    66/200  loss 0.0088
+  [sleep fast-hebb] step   132/200  loss 0.0078
+  [sleep fast-hebb] step   198/200  loss 0.0083
+  [sleep fast-hebb] step   199/200  loss 0.0085
+slept  fast-hebb         wind 0.59 -> 0.58  tether 0.71 -> 0.67  thick 0.71 -> 0.67  adapt 1.16 -> 1.16
+  [sleep fast-rls] step     0/200  loss 0.0072
+  [sleep fast-rls] step    66/200  loss 0.0066
+  [sleep fast-rls] step   132/200  loss 0.0059
+  [sleep fast-rls] step   198/200  loss 0.0061
+  [sleep fast-rls] step   199/200  loss 0.0065
+slept  fast-rls          wind 0.29 -> 0.29  tether 0.32 -> 0.31  thick 0.48 -> 0.47  adapt 1.07 -> 1.07
+transfer shim-mild: kalman 1.46  kalman+bank 1.24  mlp 2.93  finetune 1.44  gru 1.31  transformer 1.18  fast-hebb 1.16  fast-hebb+bank 1.18  fast-rls 0.83  fast-rls+bank 0.84
+transfer shim: kalman 1.97  kalman+bank 1.87  mlp 3.33  finetune 2.02  gru 1.80  transformer 1.87  fast-hebb 1.73  fast-hebb+bank 1.73  fast-rls 1.07  fast-rls+bank 1.08
+done in 582s. Results in runs/quick/summary.md; load runs/quick/trace.json in the viewer.
