@@ -4,8 +4,9 @@
 
 It reads the files pod/run_step.sh keeps (its status line, the timing, each seed's log) and changes
 nothing. It prints {"rows": [...]}: the first row is the pod as a whole, then one row per seed of
-every run under runs/. Time left is worked out from each seed's own log: how long the learners it
-has trained really took, and the timing of this machine for the ones still to come.
+every run under runs/, then the scores so far (pod/interim_loop.py). Time left is worked out from
+each seed's own log: how long the learners it has trained really took, and the timing of this
+machine for the ones still to come.
 """
 import glob
 import json
@@ -150,7 +151,13 @@ def main():
     for s in seeds:
         del s["left"]
         s.update(cost=None, price=None, hours=None, gpu="", updated=run["updated"])
-    print(json.dumps({"rows": [run] + seeds}))
+    scores = []                                          # the scores so far, where pod/interim_loop.py has worked any out
+    for f in sorted(glob.glob(os.path.join(L, "interim-*.json"))):
+        try:
+            scores += json.load(open(f))["rows"]
+        except (OSError, ValueError, KeyError):
+            pass
+    print(json.dumps({"rows": [run] + seeds + scores}))
 
 
 try:
