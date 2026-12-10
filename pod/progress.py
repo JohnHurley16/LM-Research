@@ -1,11 +1,11 @@
-"""Where the run on this pod stands, as one line of JSON for the dashboard.
+"""Where the runs on this pod stand, as one line of JSON for the dashboard.
 
     python3 /workspace/progress.py
 
 It reads the files pod/run_step.sh keeps (its status line, the timing, each seed's log) and changes
-nothing. It prints {"rows": [...]}: the first row is the run as a whole, then one row per seed.
-Progress is work done over work to do, with each learner weighted by what the timing measured
-for it on this machine.
+nothing. It prints {"rows": [...]}: the first row is the pod as a whole, then one row per seed of
+every run under runs/. Time left is worked out from each seed's own log: how long the learners it
+has trained really took, and the timing of this machine for the ones still to come.
 """
 import glob
 import json
@@ -16,7 +16,7 @@ import time
 
 W = os.environ.get("WORKDIR", "/workspace")
 L = os.path.join(W, "logs")
-OUT = os.path.join(W, "LM-Research", "runs", os.environ.get("RUN_NAME", "rung0-full"))
+RUNS = os.path.join(W, "LM-Research", "runs")
 PRICE = float(os.environ.get("PRICE", "0") or 0)
 now = time.time()
 iso = lambda t: time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(t))
@@ -42,48 +42,67 @@ def span(seconds):
 
 
 def timing():
-    """Milliseconds per step and the number of steps for each learner, as the timing measured them."""
-    ms, steps = {}, {}
+    """Seconds per training step for each learner, as the timing run measured them on this machine."""
+    ms = {}
     for f in glob.glob(os.path.join(L, "bench-*.log")):
-        for m in re.finditer(r"^\S+ (\S+)\s+(\d+) ms/step\s+([\d,]+) steps", read(f), re.M):
-            ms.setdefault(m.group(1), []).append(float(m.group(2)))
-            steps[m.group(1)] = int(m.group(3).replace(",", ""))
-    return {k: sum(v) / len(v) for k, v in ms.items()}, steps
+        for m in re.finditer(r"^\S+ (\S+)\s+(\d+) ms/step", read(f), re.M):
+            ms.setdefault(m.group(1), []).append(float(m.group(2)) / 1000)
+    return {k: sum(v) / len(v) for k, v in ms.items()}
 
 
-def seed_row(path, ms, steps):
-    """One seed: what it is doing, and how much of its work is behind it."""
-    name = os.path.basename(os.path.dirname(path))
+def seed_row(path, bench):
+    """One seed: what it is doing, how long it has left, and so how far along it is."""
+    job, name = path.split(os.sep)[-3], path.split(os.sep)[-2]
     text = read(path)
+    plan = re.search(r"^plan (.*)$", text, re.M)
+    steps = {k: int(v) for k, v in (p.split(":") for p in plan.group(1).split())} if plan else {}
+    sleep_steps = steps.pop("sleep", 0)
     started = re.findall(r"^(?:training|loaded) (\S+)", text, re.M)
-    at = {m.group(1): int(m.group(2)) for m in re.finditer(r"^\s+\[(\S+)\] step\s+(\d+)/", text, re.M)}
+    for k in started:
+        steps.setdefault(k, 0)
+    last = {}                                             # learner -> (step, seconds) at its latest line
+    for m in re.finditer(r"^\s+\[(\S+)\] step\s+(\d+)/\d+ .*\((\d+)s\)", text, re.M):
+        last[m.group(1)] = (int(m.group(2)), float(m.group(3)))
     tested, slept = len(re.findall(r"^tested ", text, re.M)), len(re.findall(r"^slept ", text, re.M))
     in_sleep = re.findall(r"^\s+\[sleep (\S+)\] step\s+(\d+)/(\d+)", text, re.M)
     training_over = "fine-tune step size" in text or tested > 0
     finished = bool(re.search(r"^done in ", text, re.M))
+    quiet = max(0.0, now - os.path.getmtime(path))        # seconds since the log last grew
 
-    sec = {k: ms.get(k, 0) * steps.get(k, 0) / 1000 for k in steps}            # each learner's training, in seconds
-    train = sum(sec.values())
-    sleepers = [k for k in steps if k != "mlp"]
-    sleep_steps = int(in_sleep[-1][2]) if in_sleep else max(steps.values(), default=0) // 10
-    sleep = sum(ms.get(k, 0) for k in sleepers) * sleep_steps / 1000
-    tests = max(120.0, 0.03 * train)
-    total = train + sleep + tests
+    known = [s / i for i, s in last.values() if i > 0]
+    typical = sum(known) / len(known) if known else (sum(bench.values()) / len(bench) if bench else 0.3)
 
-    done = 0.0
-    for k in sec:
-        if training_over or (k in started and started.index(k) < len(started) - 1):
-            done += sec[k]
+    def rate(k):                                          # seconds per step: from its own log, else the timing, else its neighbours
+        i, s = last.get(k, (0, 0))
+        return s / i if i > 0 else bench.get(k, typical)
+
+    done = left = 0.0
+    for k, n in steps.items():
+        over = training_over or (k in started and started.index(k) < len(started) - 1)
+        if over:
+            done += last.get(k, (0, rate(k) * n))[1]
         elif k in started:
-            done += ms.get(k, 0) * at.get(k, 0) / 1000
-    if training_over:
-        done += 0.6 * tests * min(1.0, tested / 16)
-        done += sum(ms.get(k, 0) for k in sleepers[:slept]) * sleep_steps / 1000
-        if in_sleep and slept < len(sleepers):
-            done += ms.get(in_sleep[-1][0], 0) * int(in_sleep[-1][1]) / 1000
-        done += 0.3 * tests * min(1.0, slept / max(1, len(sleepers)))
+            i = min(n, last.get(k, (0, 0))[0] + quiet / max(rate(k), 1e-6))       # the log prints every eighth of the way: fill in since
+            done += rate(k) * i
+            left += rate(k) * (n - i)
+        else:
+            left += rate(k) * n
+    train = done + left
+    sleepers = [k for k in steps if k != "mlp"]
+    sleep = sum(rate(k) for k in sleepers) * sleep_steps
+    tests = max(120.0, 0.03 * train)
     if finished:
-        done = total
+        left = 0.0
+    elif not training_over:
+        left += sleep + tests
+    else:
+        slept_work = sum(rate(k) for k in sleepers[:slept]) * sleep_steps
+        if in_sleep and slept < len(sleepers):
+            slept_work += rate(in_sleep[-1][0]) * int(in_sleep[-1][1])
+        gone = 0.6 * tests * min(1.0, tested / 16) + slept_work + 0.3 * tests * min(1.0, slept / max(1, len(sleepers)))
+        left = max(30.0, sleep + tests - gone)
+        done += gone
+    total = done + left
 
     if finished:
         state, detail = "finished", "finished"
@@ -91,13 +110,13 @@ def seed_row(path, ms, steps):
         state, detail = "starting", "flying its pool of training flights"
     elif not training_over:
         k = started[-1]
-        state, detail = "training", f"training {k}, step {at.get(k, 0):,} of {steps.get(k, 0):,} (learner {len(started)} of {len(steps)})"
+        i = int(min(steps[k], last.get(k, (0, 0))[0] + quiet / max(rate(k), 1e-6)))
+        state, detail = "training", f"training {k} (learner {len(started)} of {len(steps)}), about step {round(i, -2):,} of {steps[k]:,}"
     elif in_sleep or slept:
         state, detail = "sleep", f"sleep and its tests, learner {min(slept + 1, len(sleepers))} of {len(sleepers)}"
     else:
-        state, detail = "testing", f"testing, {tested} of 16 learners done"
-    left = max(0.0, total - done)
-    return {"key": name, "kind": "seed", "label": "Seed " + name.replace("seed", ""), "state": state, "detail": detail,
+        state, detail = "testing", f"testing, {tested} learners done"
+    return {"key": f"{job}-{name}", "kind": "seed", "job": job, "label": "Seed " + name.replace("seed", ""), "state": state, "detail": detail,
             "progress": round(100 * done / total) if total else 0, "eta": iso(now + left) if left else "", "left": left}
 
 
@@ -118,17 +137,16 @@ def main():
     card, load = gpu()
     started = number(os.path.join(L, "started"))
     hours = (now - started) / 3600 if started else 0.0
-    ms, steps = timing()
-    seeds = [seed_row(p, ms, steps) for p in sorted(glob.glob(os.path.join(OUT, "seed*", "log.txt")))] if steps else []
-    run = {"key": "run", "kind": "run", "label": card or "The pod", "state": state.capitalize(), "detail": said, "progress": None, "eta": "",
+    bench = timing()
+    seeds = [seed_row(p, bench) for p in sorted(glob.glob(os.path.join(RUNS, "*", "seed*", "log.txt")))]
+    run = {"key": "pod", "kind": "pod", "job": "", "label": card or "The pod", "state": state.capitalize(), "detail": said, "progress": None, "eta": "",
            "cost": round(hours * PRICE, 2), "price": PRICE, "hours": round(hours, 2), "gpu": load, "updated": iso(now)}
-    if state == "RUNNING" and seeds:
-        left = max(s["left"] for s in seeds)
+    busy = [s for s in seeds if s["state"] != "finished"]
+    if seeds and state in ("RUNNING", "DONE", "STOPPED"):
         run["progress"] = round(sum(s["progress"] for s in seeds) / len(seeds))
-        run["eta"] = iso(now + left)
-        run["detail"] = f"{run['progress']}% done, about {span(left)} left"
-    elif state in ("DONE", "STOPPED") and seeds:
-        run["progress"] = round(sum(s["progress"] for s in seeds) / len(seeds))
+        if busy:
+            left = max(s["left"] for s in busy)
+            run.update(state="Running", eta=iso(now + left), detail=f"{run['progress']}% done over {len(seeds)} seeds, about {span(left)} left")
     for s in seeds:
         del s["left"]
         s.update(cost=None, price=None, hours=None, gpu="", updated=run["updated"])
@@ -138,5 +156,5 @@ def main():
 try:
     main()
 except Exception as e:                                   # the dashboard should always get a row it can show
-    print(json.dumps({"rows": [{"key": "run", "kind": "run", "label": "The pod", "state": "Unknown", "detail": f"progress.py failed: {type(e).__name__}: {e}",
+    print(json.dumps({"rows": [{"key": "pod", "kind": "pod", "job": "", "label": "The pod", "state": "Unknown", "detail": f"progress.py failed: {type(e).__name__}: {e}",
                                 "progress": None, "eta": "", "cost": None, "price": PRICE, "hours": None, "gpu": "", "updated": iso(now)}]}))

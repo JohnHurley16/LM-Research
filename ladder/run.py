@@ -48,6 +48,7 @@ def release(device):
 
 def run_seed(cfg, rung, device, seed, out, log, reuse=False, finetune_lr=None, family="train", reality=()):
     os.makedirs(os.path.join(out, "models"), exist_ok=True)
+    log("plan " + " ".join(f"{k}:{v}" for k, v in cfg["steps"].items()) + f" sleep:{cfg['sleep_steps']}")     # pod/progress.py reads this
     torch.manual_seed(seed)
     trained, replay, hist, pool = {}, None, {}, None
     for name, steps in cfg["steps"].items():

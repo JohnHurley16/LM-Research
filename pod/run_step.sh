@@ -11,7 +11,8 @@
 #   AUTOSTART  1: start the run as soon as the machine has passed (the default)
 #              0: time the machine, then wait for the file logs/go before starting
 #
-# The default is Step 2: rung 0, full preset, five seeds side by side.
+# The default is Step 2: rung 0, full preset, five seeds side by side. More runs can be put beside
+# it on the same pod while it goes: see pod/add_job.sh.
 set -u
 W=${WORKDIR:-/workspace}
 R=$W/LM-Research
@@ -114,6 +115,13 @@ if [ "$AUTOSTART" != 1 ] && [ ! -f "$L/go" ] && [ ! -f "$L/launched" ]; then
   if [ ! -f "$L/go" ]; then say "STOPPED nobody gave the word to start"; stop_pod; sleep infinity; fi
 fi
 
+# Runs that had been added beside this one before a restart (pod/add_job.sh): carry them on.
+if [ -f "$L/jobs" ]; then
+  while IFS='|' read -r name seeds args; do
+    if [ -n "$name" ] && [ ! -f "$L/done-$name" ]; then nohup bash pod/add_job.sh "$name" "$seeds" $args > /dev/null 2>&1 & fi
+  done < "$L/jobs"
+fi
+
 # The run. A seed that was interrupted loads the learners it had finished and carries on.
 if [ ! -f "$L/run.done" ]; then
   [ -f "$L/launched" ] || date +%s > "$L/launched"
@@ -126,7 +134,6 @@ if [ ! -f "$L/run.done" ]; then
   wait $pids
   date -u > "$L/run.done"
 fi
-kill "$WATCHDOG" 2> /dev/null
 
 # The results, small enough to read out over a command line.
 n=$(ls "$OUT"/seed*/metrics.json 2> /dev/null | wc -l)
@@ -138,7 +145,10 @@ elif [ "$n" -eq 1 ]; then
 fi
 say "DONE $n of $(echo $SEEDS | wc -w) seeds finished. Results: $L/rows.txt and $OUT/summary.md"
 
-# Wait to be read, then stop. The disk stays, with the models and the traces on it.
+# Runs added beside this one (pod/add_job.sh) finish first. Then wait to be read, and stop.
+# The disk stays, with the models and the traces on it.
+while ls "$L"/job-*.running > /dev/null 2>&1; do sleep 30; done
+kill "$WATCHDOG" 2> /dev/null
 waited=0
 while [ ! -f "$L/picked-up" ] && [ "$waited" -lt "$WAIT" ]; do sleep 15; waited=$((waited + 15)); done
 say "STOPPED $n seeds finished; results $([ -f "$L/picked-up" ] && echo collected || echo 'not collected yet'). The files are on this pod's disk."
