@@ -1,8 +1,8 @@
 {
-  "headline": "Steps 2, 3 and 4 are starting together on a rented RTX 5090 at $1.39 an hour. The pod checks and times itself first, then runs all three side by side. Expect about 8.5 hours and $12. It stops itself at $15.",
-  "pod": "RTX 5090 on RunPod, $1.39 an hour",
-  "job": "Steps 2, 3 and 4, starting",
-  "gpu_hours": 0.9,
+  "headline": "Steps 2, 3 and 4 are running together on a rented RTX 5090: 11 seeds, 21% through at 10:35 PM, no errors. Steps 2 and 3 should finish around 5:25 AM, Step 4 between 6:20 and 6:55 AM. The pod stays up until 8:00 AM and then stops itself, so the live section below works until then; the results stay on its disk. Scores appear in the live section as each learner finishes training.",
+  "pod": "RTX 5090 on RunPod, $1.39 an hour, stops itself at 8:00 AM",
+  "job": "Steps 2, 3 and 4: training",
+  "gpu_hours": 2.8,
   "steps": {
     "7-rung2-full": {
       "status": "Not ready",
@@ -31,21 +31,21 @@
     },
     "2-rung0-full": {
       "status": "Running",
-      "progress": 0,
+      "progress": 22,
       "started": "2026-12-10T01:39:43+00:00",
       "note": "Started 8:39 PM on an RTX 5090. Five seeds side by side, 20,000 training steps each. Two cheaper machines were tried first: one had a broken GPU, the other was about twice as slow, which would have cost more in the end."
     },
     "3-rung0-wide": {
       "status": "Running",
-      "progress": 0,
+      "progress": 21,
       "started": "2026-12-10T01:39:43+00:00",
       "note": "Three seeds, on the same pod beside Step 2. Runs barely slow each other, so this costs almost nothing extra."
     },
     "4-pieces": {
       "status": "Running",
-      "progress": 0,
+      "progress": 18,
       "started": "2026-12-10T01:39:43+00:00",
-      "note": "Three seeds, on the same pod beside Steps 2 and 3."
+      "note": "Three seeds, on the same pod beside Steps 2 and 3. Its first learner, the halting looped core, trains at half a second a step, slower than the others, so this step finishes last."
     }
   },
   "runs": [

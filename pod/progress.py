@@ -148,6 +148,9 @@ def main():
         if busy:
             left = max(s["left"] for s in busy)
             run.update(state="Running", eta=iso(now + left), detail=f"{run['progress']}% done over {len(seeds)} seeds, about {span(left)} left")
+    note = read(os.path.join(L, "stop-note")).strip()    # when this pod is due to stop, where that was arranged by hand
+    if note:
+        run["detail"] = run["detail"].rstrip(".") + ". " + note
     for s in seeds:
         del s["left"]
         s.update(cost=None, price=None, hours=None, gpu="", updated=run["updated"])
