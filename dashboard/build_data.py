@@ -98,11 +98,22 @@ def build(out):
     runs, results = [], []
     order = list(LABELS)
     for n, run in enumerate(state.get("runs", [])):
-        metrics = json.load(open(os.path.join(ROOT, run["metrics"])))
-        inputs.append(run["metrics"])
         runs.append({k: run[k] for k in ("run", "label", "kind", "rung", "seeds", "trained", "when", "note")} | {"order": n})
         unit = "m/s²" if run["rung"] == 0 else "scaled m/s²"
-        for t, (test, u, table) in enumerate(tests_of(metrics, unit)):
+        if run.get("rows"):          # read out of a pod: a "# test|unit" line, then "learner mean [std]" lines (pod/export_rows.py)
+            inputs.append(run["rows"])
+            tests = []
+            for line in open(os.path.join(ROOT, run["rows"])):
+                if line.startswith("# "):
+                    test, u = line[2:].strip().split("|")
+                    tests.append((test, unit if u == "error" else u, {}))
+                elif line.strip():
+                    learner, *v = line.split()
+                    tests[-1][2][learner] = [float(v[0]), float(v[1])] if len(v) > 1 else float(v[0])
+        else:
+            inputs.append(run["metrics"])
+            tests = list(tests_of(json.load(open(os.path.join(ROOT, run["metrics"]))), unit))
+        for t, (test, u, table) in enumerate(tests):
             for learner in sorted(table, key=lambda k: order.index(k) if k in order else len(order)):
                 mean, std = pair(table[learner])
                 if mean is None:
