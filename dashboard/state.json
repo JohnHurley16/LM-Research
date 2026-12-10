@@ -1,8 +1,8 @@
 {
-  "headline": "Steps 2, 3 and 4 are running together on a rented RTX 5090: 11 seeds, 21% through at 10:35 PM, no errors. Steps 2 and 3 should finish around 5:25 AM, Step 4 between 6:20 and 6:55 AM. The pod stays up until 8:00 AM and then stops itself, so the live section below works until then; the results stay on its disk. Scores appear in the live section as each learner finishes training.",
+  "headline": "Steps 3 and 4 are finished and their final results are below. Step 2's last seed should finish about 7:15 AM. The pod stays up until 8:00 AM and then stops itself; the results stay on its disk. Step 3's answer: the Step 2 win was about coverage, not architecture. Trained on the wider family, the looped core beats RLS fast weights on crosswind and tether, and all three frozen models beat it on thick water (0.38 to 0.41 against 0.51). One result goes the other way: after a night of sleep, RLS is the best learner on thick water (0.27 against 0.30). Step 4: settling, halting and sparse blocks are worth keeping; the Hebbian rule is not good enough.",
   "pod": "RTX 5090 on RunPod, $1.39 an hour, stops itself at 8:00 AM",
-  "job": "Steps 2, 3 and 4: training",
-  "gpu_hours": 2.8,
+  "job": "Step 2: the last of five seeds is finishing",
+  "gpu_hours": 11.0,
   "steps": {
     "7-rung2-full": {
       "status": "Not ready",
@@ -31,24 +31,48 @@
     },
     "2-rung0-full": {
       "status": "Running",
-      "progress": 22,
+      "progress": 99,
       "started": "2026-12-10T01:39:43+00:00",
-      "note": "Started 8:39 PM on an RTX 5090. Five seeds side by side, 20,000 training steps each. Two cheaper machines were tried first: one had a broken GPU, the other was about twice as slow, which would have cost more in the end."
+      "note": "Started 8:39 PM on an RTX 5090. Five seeds side by side, 20,000 training steps each. Two cheaper machines were tried first: one had a broken GPU, the other was about twice as slow, which would have cost more in the end. Scores so far, three seeds, not final. RLS fast weights win crosswind (0.21 against 0.74 for the best frozen model) and tether (0.21 against 0.65), and lose thick water (0.50 against 0.38) and revisit (0.87 with the memory bank against 0.80 for the GRU and the transformer, and 0.69 for the halting looped core of Step 4). The bank cuts RLS's own revisit error from 1.13 to 0.87, the largest saving of any learner. The untrained twin of RLS also wins crosswind and tether (0.24 each), so most of that win is fitting at run time; training helps after a switch (0.23 against 0.35) and on a revisit (1.13 against 1.75). Hebbian fast weights win crosswind only (0.56) and lose the rest. The plain looped core, the third frozen model, scores 0.82, 0.69 and 0.41 on the three unseen kinds, so RLS's crosswind and tether wins hold against all three frozen models. It also sets the bars RLS misses: 0.68 on a revisit and 0.12 after a switch, the best of any learner."
     },
     "3-rung0-wide": {
-      "status": "Running",
-      "progress": 21,
+      "status": "Done",
       "started": "2026-12-10T01:39:43+00:00",
-      "note": "Three seeds, on the same pod beside Step 2. Runs barely slow each other, so this costs almost nothing extra."
+      "finished": "2026-12-10T11:31:35+00:00",
+      "verdict": "Coverage, not architecture. With crosswind and tether in the training family, the looped core beats RLS fast weights on both (0.15 and 0.19 against 0.20 and 0.20) and the GRU comes within 0.03 (0.21 and 0.23). On thick water, the one kind nobody trained on, all three frozen models beat RLS: 0.38 for the looped core, 0.39 for the GRU and 0.41 for the transformer against 0.51. The frozen models do not trail on the unseen kind, so by this step's rule the Step 2 win was about what they had been trained on. One result goes the fast weights' way: after one night of sleep on the unseen kinds, RLS is the best learner on thick water, 0.27 against 0.30 for the looped core, 0.31 for the GRU and 0.36 for the transformer.",
+      "note": "Three seeds, 20,000 training steps each, run beside Steps 2 and 4 on one RTX 5090; finished at 6:31 AM. The rest of the table: settled after a switch, 0.14 for the looped core, 0.20 for the GRU, 0.23 for RLS and 0.28 for the transformer; on a revisit, 0.71, 0.83, 0.87 (RLS with the memory bank) and 0.85. The Hebbian and diagonal rules are far behind on every test (0.52 to 0.64 where RLS has 0.20 to 0.51). The untrained twin of RLS scores 0.24 on crosswind and tether, so learned features add little there; they add more once settled (0.23 against 0.35) and on a revisit (1.14 against 1.75)."
     },
     "4-pieces": {
-      "status": "Running",
-      "progress": 18,
+      "status": "Done",
       "started": "2026-12-10T01:39:43+00:00",
-      "note": "Three seeds, on the same pod beside Steps 2 and 3. Its first learner, the halting looped core, trains at half a second a step, slower than the others, so this step finishes last."
+      "finished": "2026-12-10T11:33:37+00:00",
+      "verdict": "Three pieces are free or pay for themselves, one costs a little, and the local rules are not good enough. Settling pays: the looped core against the GRU is 0.12 against 0.20 once settled and 0.68 against 0.80 on a revisit, with nothing gained on unseen kinds. Halting is free: 2.6 passes a tick in place of 3, with the same accuracy (0.13 and 0.69). Sparse blocks are free: waking 2 of 32 blocks scores the same as plain RLS on every test (0.23 settled, 0.20 and 0.21 on crosswind and tether, 0.86 on a revisit with the bank). Ternary weights cost about a fifth: 0.28 settled, 0.25 on crosswind and tether, 0.94 on a revisit. The surprise gate buys 3 to 4% for the Hebbian rule. The diagonal rule closes only a tenth of the gap between the Hebbian rule and least squares (0.55 settled, against 0.59 and 0.23).",
+      "note": "Three seeds, 20,000 training steps each, run beside Steps 2 and 3; finished at 6:34 AM. The looped core, plain RLS, the Hebbian rule and the GRU that these pieces are compared with were trained in Steps 2 and 3. Their numbers here are the three-seed scores of Step 2 and the final table of Step 3, and will be checked against Step 2's final table when it is in. Sleep: the halting core goes from 0.84 to 0.19 on crosswind and from 0.41 to 0.30 on thick water; sparse RLS gains less on thick water (0.50 to 0.40) and ternary less still (0.49 to 0.44)."
     }
   },
   "runs": [
+    {
+      "run": "gpu-rung0-pieces",
+      "label": "Step 4: the pieces at full size (GPU)",
+      "kind": "GPU result",
+      "rung": 0,
+      "seeds": 3,
+      "trained": "20,000 steps",
+      "when": "2026-12-10",
+      "rows": "results/rung0-pieces-full-rows.txt",
+      "note": "The halting looped core and the sparse and ternary fast-weight learners at full size on an RTX 5090, three seeds, same training pool and test worlds as seeds 0 to 2 of Step 2."
+    },
+    {
+      "run": "gpu-rung0-wide",
+      "label": "Step 3: rung 0, wider training family (GPU)",
+      "kind": "GPU result",
+      "rung": 0,
+      "seeds": 3,
+      "trained": "20,000 steps",
+      "when": "2026-12-10",
+      "rows": "results/rung0-wide-rows.txt",
+      "note": "The full preset on an RTX 5090, three seeds, with crosswind and tether in the training family. Thick water is the only kind still unseen. Mean and spread over the seeds."
+    },
     {
       "run": "cpu-rung0-quick",
       "label": "Rung 0, quick preset (CPU)",

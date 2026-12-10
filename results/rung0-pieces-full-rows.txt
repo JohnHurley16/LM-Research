@@ -1,0 +1,106 @@
+# Adapt: first second after a switch|error
+truth 0 0
+kalman 0.9172035 0.0060657
+kalman+bank 0.91793 0.0062901
+looped-3-halt 0.5895776 0.0058044
+fast-rls-sparse 0.9277325 0.0068981
+fast-rls-sparse+bank 0.9282946 0.0069806
+fast-rls-ternary 0.9434459 0.0080082
+fast-rls-ternary+bank 0.9443643 0.0078737
+# Adapt: settled|error
+truth 0 0
+kalman 0.09629091 0.0018325
+kalman+bank 0.09612422 0.0016135
+looped-3-halt 0.1257872 0.002523
+fast-rls-sparse 0.2341501 0.00016487
+fast-rls-sparse+bank 0.2348825 0.00019116
+fast-rls-ternary 0.2810507 0.0018279
+fast-rls-ternary+bank 0.2822601 0.0018934
+# Remember: revisit, first second|error
+truth 0 0
+kalman 1.094976 0.010747
+kalman+bank 0.9125754 0.0027839
+looped-3-halt 0.6919353 0.0022925
+fast-rls-sparse 1.13343 0.004104
+fast-rls-sparse+bank 0.8649024 0.00047893
+fast-rls-ternary 1.160234 0.0064499
+fast-rls-ternary+bank 0.9407606 0.0080925
+# Extrapolate: crosswind|error
+truth 0 0
+kalman 0.09284866 0.0019437
+kalman+bank 0.092612 0.0016064
+looped-3-halt 0.8438449 0.011051
+fast-rls-sparse 0.2048511 0.00032199
+fast-rls-sparse+bank 0.2056344 0.00043949
+fast-rls-ternary 0.245385 0.0012803
+fast-rls-ternary+bank 0.2467862 0.0013259
+# Extrapolate: tether|error
+truth 0 0
+kalman 0.4868571 0.0024666
+kalman+bank 0.4866338 0.001636
+looped-3-halt 0.7121962 0.011764
+fast-rls-sparse 0.2145808 0.0009357
+fast-rls-sparse+bank 0.2161965 0.00076656
+fast-rls-ternary 0.2523525 0.00096506
+fast-rls-ternary+bank 0.2544869 0.0013522
+# Extrapolate: thick water|error
+truth 0 0
+kalman 0.5157199 0.0020983
+kalman+bank 0.5155629 0.0022065
+looped-3-halt 0.4138226 0.0029277
+fast-rls-sparse 0.4997261 0.00083752
+fast-rls-sparse+bank 0.5025836 0.00065035
+fast-rls-ternary 0.4868927 0.0027206
+fast-rls-ternary+bank 0.4907596 0.0027094
+# Sleep: crosswind, before|error
+looped-3-halt 0.8410015 0.01204
+fast-rls-sparse 0.2051433 0.0011027
+fast-rls-ternary 0.2455783 0.0012077
+# Sleep: crosswind, after|error
+looped-3-halt 0.1854787 0.0013998
+fast-rls-sparse 0.2241474 0.0014139
+fast-rls-ternary 0.2558323 0.0010949
+# Sleep: tether, before|error
+looped-3-halt 0.7161743 0.01386
+fast-rls-sparse 0.2128145 0.00091253
+fast-rls-ternary 0.2509258 0.0014231
+# Sleep: tether, after|error
+looped-3-halt 0.2362013 0.0031755
+fast-rls-sparse 0.2307338 0.00073461
+fast-rls-ternary 0.2587093 0.0013273
+# Sleep: thick water, before|error
+looped-3-halt 0.4148777 0.0015251
+fast-rls-sparse 0.5017391 0.0022187
+fast-rls-ternary 0.4886452 0.0040819
+# Sleep: thick water, after|error
+looped-3-halt 0.3031868 0.0027657
+fast-rls-sparse 0.3990832 0.0042583
+fast-rls-ternary 0.439632 0.0014326
+# Sleep: adapt afterwards, first second|error
+looped-3-halt 0.6562212 0.0072197
+fast-rls-sparse 0.9380925 0.0075085
+fast-rls-ternary 0.9541336 0.0075262
+# Poke: settled, random pokes|error
+kalman 0.112711 0.00092458
+# Poke: settled, curious pokes|error
+kalman 0.1066328 0.0041915
+# Drive: craft lost|% of craft
+truth 0.00789388 0.0013532
+kalman 0.01013184 0.0015947
+kalman+bank 0.01005046 0.0015989
+looped-3-halt 0.00797526 0.001262
+fast-rls-sparse 0.00789388 0.0014524
+fast-rls-sparse+bank 0.00789388 0.0014524
+fast-rls-ternary 0.00793457 0.0013483
+fast-rls-ternary+bank 0.00793457 0.0013483
+pid 0.05395508 0.0019633
+# Drive: median miss|m
+truth 0.06783333 0.00044926
+kalman 0.06871991 0.00062781
+kalman+bank 0.06872066 0.0006283
+looped-3-halt 0.06816781 0.00092043
+fast-rls-sparse 0.0697449 0.0013574
+fast-rls-sparse+bank 0.06971776 0.0013725
+fast-rls-ternary 0.06984471 0.00069272
+fast-rls-ternary+bank 0.06982175 0.00069813
+pid 1.553978 0.0059068
