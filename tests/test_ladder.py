@@ -15,7 +15,7 @@ ROOT = os.path.join(os.path.dirname(__file__), "..")
 sys.path.insert(0, ROOT)
 from ladder import tests as T  # noqa: E402
 from ladder.core import DT, flights, get_rung, make_gen  # noqa: E402
-from ladder.learners import Kalman, OnlineFinetune, SparseBlocks, Truth, build  # noqa: E402
+from ladder.learners import Corrected, Kalman, Learner, OnlineFinetune, SparseBlocks, Truth, assisted, build, either  # noqa: E402
 
 DEV = os.environ.get("LADDER_DEVICE", "cpu")
 R0, R1, R2 = get_rung(0), get_rung(1), get_rung(2)
@@ -123,6 +123,39 @@ def test_bank_recognises_worlds_it_has_seen():
 def test_poking_where_unsure_teaches_more():
     r = T.test_poke(Kalman(R0).to(DEV), 96, DEV, 0, R0)
     assert r["curious_1s"] < r["random_1s"] and r["curious_cold"] < r["random_cold"], r
+
+
+class _Blank(Learner):
+    """Predicts no acceleration at all. Everything is left for a correction to learn."""
+    name, trainable = "blank", False
+
+    def predict(self, state, obs, u):
+        return torch.zeros(obs.shape[0], self.R.out_dim, device=obs.device)
+
+
+def test_correction_learns_what_the_core_leaves():
+    """On rung 0 without thick water the whole physics is linear in what the readout sees, tether included."""
+    out = T.fly(Corrected(_Blank(R0)).to(DEV), [(R0.named("tether", 8, DEV), 300)], 8, DEV, 3, R0)
+    assert out["err"][:3].mean() > 3.0 and out["err"][-100:].mean() < 0.35, (out["err"][:3].mean(), out["err"][-100:].mean())
+
+
+def test_arbiter_lets_the_better_learner_speak():
+    P = R0.named("earth", 8, DEV)
+    bad, kal = build("gru", R0).to(DEV).eval(), Kalman(R0).to(DEV)             # an untrained GRU speaks first
+    solo = T.fly(kal, [(P, 200)], 8, DEV, 3, R0)
+    out = T.fly(either(bad, kal).to(DEV), [(P, 200)], 8, DEV, 3, R0)
+    assert bool((out["state"]["use"] == 1).all()), "the Kalman filter should have taken over"
+    assert abs(out["err"][-60:].mean() - solo["err"][-60:].mean()) < 1e-4
+    assert torch.allclose(out["state"]["subs"][1]["theta"], solo["state"]["theta"]), "a member must fly exactly as it would alone"
+    both = T.fly(assisted(kal).to(DEV), [(P, 200)], 8, DEV, 3, R0)             # a core that is already right is left alone
+    assert both["err"][-60:].mean() < solo["err"][-60:].mean() + 0.03, (both["err"][-60:].mean(), solo["err"][-60:].mean())
+
+
+def test_teams_run_on_every_rung():
+    for R in (R0, R1, R2):
+        for name in ("looped-3+rls", "gru|fast-rls"):
+            out = T.fly(build(name, R).to(DEV).eval(), [(R.named("earth", 4, DEV), 40)], 4, DEV, 6, R)
+            assert torch.isfinite(out["err"]).all(), (R.name, name)
 
 
 def test_finetune_stays_finite():

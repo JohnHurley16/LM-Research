@@ -39,6 +39,8 @@ def group(learner):
         return "Fine-tuned at run time"
     if learner == "fast-rls-untrained":
         return "Control"
+    if "|" in learner or learner.endswith("+rls"):      # two learners side by side, or a frozen model with a fast correction
+        return "Combined"
     if learner.startswith("fast-"):
         return "Fast weights"
     return "Frozen model"

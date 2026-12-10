@@ -1,8 +1,8 @@
 {
-  "headline": "All three rung-0 steps are finished, and the final tables are below. Step 2: the idea survives its kill rule but is not confirmed. RLS fast weights beat all three frozen models on crosswind and tether (0.21 against 0.65 at best), and lose on thick water and on revisits. Step 3: those two wins are about coverage, not architecture. What does hold up: after a night of sleep, RLS is the best learner on tether and thick water. The Hebbian rule is not good enough, and the looped core is the best learner overall. The pod stays up until 8:00 AM and then stops itself; the whole run costs about $15.75.",
-  "pod": "RTX 5090 on RunPod, $1.39 an hour, stops itself at 8:00 AM",
-  "job": "Nothing is running. The pod idles until its 8:00 AM stop.",
-  "gpu_hours": 11.5,
+  "headline": "All three rung-0 steps are finished, and the final tables are below. Step 2: the idea survives its kill rule but is not confirmed. RLS fast weights beat all three frozen models on crosswind and tether (0.21 against 0.65 at best), and lose on thick water and on revisits. Step 3: those two wins are about coverage, not architecture. What does hold up: after a night of sleep, RLS is the best learner on tether and thick water. The Hebbian rule is not good enough, and the looped core is the best learner overall. The pod stopped itself at 8:00 AM; the whole run cost $15.76.",
+  "pod": "RTX 5090 on RunPod, stopped at 8:00 AM. Its disk with the trained models is kept.",
+  "job": "Nothing is running.",
+  "gpu_hours": 12.2,
   "steps": {
     "7-rung2-full": {
       "status": "Not ready",

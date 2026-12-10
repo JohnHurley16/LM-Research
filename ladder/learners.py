@@ -17,6 +17,8 @@ be applied, what acceleration will be measured? Three calls, batched over B stre
     looped       a recurrent core that settles: the same weights applied several times per tick.
     transformer  frozen causal transformer that adapts inside a fixed context window.
     finetune     the mlp with every weight nudged by SGD at run time. Adapts, and forgets.
+    X+rls        a trained model, unchanged, beside a copy with a fast readout on the error it leaves (assisted).
+    A|B          two learners side by side: whichever has predicted better lately speaks (Arbiter).
     fast-*       ours: slow features plus a fast readout written at run time.
                  hebb: local rule, change = gate * error * input.   diag: the same with each input
                  scaled by its own running variance (still local).   rls: recursive least squares
@@ -510,11 +512,120 @@ class FastWeights(Learner):
         return self.sc * torch.stack(out, dim=1)
 
 
+class Corrected(Learner):
+    """A trained model, used exactly as it is, plus a fast readout that learns what it still gets wrong.
+
+        prediction = core(state, x) + W_fast . [x, 1]
+
+    The core adapts the way it always does, inside its own state. Nothing in it changes here. W_fast
+    starts at zero for every stream and is written every tick by recursive least squares on the error
+    the core leaves. No part of the readout is trained. Two numbers are set by hand:
+
+        p0        how unsure the readout starts, in units of the usual error (100: a fast weight
+                  may be about ten times that error)
+        memory    how many ticks the readout averages over once it has settled
+
+    Alone this is not safe: in a world the core already knows, the readout can only fit noise and add
+    it to a prediction that was right. Put it beside the bare core under an Arbiter.
+    """
+    trainable = False
+
+    def __init__(self, core: Learner, p0: float = 100.0, memory: float = 100.0, name: str | None = None):
+        super().__init__(core.R)
+        self.core, self.p0, self.memory = core, p0, memory
+        self.name = name or core.name + "+correction"
+        self.D = core.R.in_dim + 1
+
+    def _phi(self, obs, u):
+        x = self.enc(obs, u)
+        return torch.cat([x, torch.ones_like(x[..., :1])], dim=-1)
+
+    def init_state(self, B, device):
+        return {"core": self.core.init_state(B, device), "W": torch.zeros(B, self.R.out_dim, self.D, device=device),
+                "P": self.p0 * torch.eye(self.D, device=device).repeat(B, 1, 1)}
+
+    def predict(self, state, obs, u):
+        return self.core.predict(state["core"], obs, u) + self.sc * torch.einsum("bod,bd->bo", state["W"], self._phi(obs, u))
+
+    def uncertainty(self, state, obs, u):
+        phi = self._phi(obs, u)
+        return torch.einsum("bd,bde,be->b", phi, state["P"], phi)
+
+    def observe(self, state, obs, u, y):
+        phi, W = self._phi(obs, u), state["W"]
+        e = (y - self.core.predict(state["core"], obs, u)) / self.sc - torch.einsum("bod,bd->bo", W, phi)
+        if self.R.huber is not None:                                            # one impact must not rewrite the readout
+            e = e.clamp(-self.R.huber, self.R.huber)
+        P = state["P"] + (1.0 / self.memory ** 2) * torch.eye(self.D, device=y.device)      # slow drift: this sets the memory
+        P = P * torch.clamp(self.p0 / P.diagonal(dim1=1, dim2=2).amax(-1), max=1.0)[:, None, None]      # never less sure than at the start
+        Pphi = torch.bmm(P, phi[:, :, None]).squeeze(-1)
+        K = Pphi / (1.0 + (phi * Pphi).sum(-1, keepdim=True))
+        P = P - K[:, :, None] * Pphi[:, None, :]
+        return {"core": self.core.observe(state["core"], obs, u, y), "W": W + e[:, :, None] * K[:, None, :], "P": 0.5 * (P + P.transpose(1, 2))}
+
+
+class Arbiter(Learner):
+    """Several learners follow the same flight side by side, and the one with the best recent record speaks.
+
+    Each learner keeps its own state and sees every reading, exactly as it would alone. The record is
+    a running mean of each one's squared error against the readings (noisy, but the same noise for
+    all). The first learner speaks at the start, and the speaker changes only when another's record
+    is better by a margin. Nothing is trained. Two numbers are set by hand:
+
+        watch     how many ticks the records look back
+        margin    another learner must have been better by this fraction to take over
+    """
+    trainable = False
+
+    def __init__(self, learners, watch: float = 20.0, margin: float = 0.1, name: str | None = None):
+        super().__init__(learners[0].R)
+        self.learners = nn.ModuleList(learners)
+        self.watch, self.margin = watch, margin
+        self.name = name or "|".join(l.name for l in learners)
+
+    def init_state(self, B, device):
+        return {"subs": [l.init_state(B, device) for l in self.learners], "rec": torch.zeros(B, len(self.learners), device=device),
+                "n": torch.zeros(B, device=device), "use": torch.zeros(B, dtype=torch.long, device=device)}
+
+    def _all(self, state, obs, u):
+        return torch.stack([l.predict(st, obs, u) for l, st in zip(self.learners, state["subs"])], dim=1)      # [B, learners, out]
+
+    def predict(self, state, obs, u):
+        return self._all(state, obs, u)[torch.arange(obs.shape[0], device=obs.device), state["use"]]
+
+    def observe(self, state, obs, u, y):
+        e = (y[:, None] - self._all(state, obs, u)) / self.sc
+        if self.R.huber is not None:                                            # one impact must not sway the records
+            e = e.clamp(-self.R.huber, self.R.huber)
+        n = state["n"] + 1
+        k = torch.clamp(1.0 / n, min=1.0 / self.watch)[:, None]                 # a plain mean at first, a running one after `watch` ticks
+        rec = state["rec"] + k * ((e * e).sum(-1) - state["rec"])
+        low, best = rec.min(dim=-1)
+        use = torch.where(low < (1.0 - self.margin) * rec.gather(1, state["use"][:, None]).squeeze(1), best, state["use"])
+        return {"subs": [l.observe(st, obs, u, y) for l, st in zip(self.learners, state["subs"])], "rec": rec, "n": n, "use": use}
+
+
+def assisted(core: Learner, **kw) -> Arbiter:
+    """The core beside a corrected copy of itself: the correction is used only while it has been the better of the two."""
+    return Arbiter([core, Corrected(core, **kw)], name=core.name + "+rls")
+
+
+def either(a: Learner, b: Learner) -> Arbiter:
+    """Two learners side by side: whichever has been predicting better speaks."""
+    return Arbiter([a, b], name=f"{a.name}|{b.name}")
+
+
 PLASTICITY = ("log_plast", "eta_lo", "eta_gain", "gate_k", "gate_b")      # the local rule's own numbers (see evolve.py)
 
 
 def build(name: str, rung: Rung, **kw) -> Learner:
-    """truth | kalman[+bank] | mlp | gru | transformer | looped-K[-halt] | fast-{hebb,diag,rls}[-nogate][-sparse|-ternary][+bank]"""
+    """truth | kalman[+bank] | mlp | gru | transformer | looped-K[-halt] | fast-{hebb,diag,rls}[-nogate][-sparse|-ternary][+bank]
+    | any trained one with +rls (see assisted) | A|B (see either)"""
+    if "|" in name:                # two learners side by side, the better one lately speaks
+        a, b = name.split("|", 1)
+        return either(build(a, rung, **kw), build(b, rung, **kw))
+    if name.endswith("+rls"):      # any trained model with a fast readout on its error, used while it helps
+        return assisted(build(name[:-4], rung, **kw))
     bank = name.endswith("+bank")
     base = name[:-5] if bank else name
     if base == "truth": return Truth(rung)

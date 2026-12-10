@@ -19,11 +19,12 @@ import torch
 
 from . import tests as T
 from .core import flights, get_rung, make_gen
-from .learners import Kalman, OnlineFinetune, Truth, build
+from .learners import Kalman, OnlineFinetune, Truth, assisted, build, either
 from .report import LABELS, aggregate, summary
 from .train import make_pool, train
 
 BASE = ["mlp", "gru", "transformer", "fast-hebb", "fast-rls"]
+ASSIST = ("gru", "looped")     # frozen models that are also tested in two teams: "+rls" and "|fast-rls" (see learners.assisted, either)
 PRESETS = {
     "quick": dict(batch=96, flight=128, eval_streams=96, sleep_steps=200, replay=768,
                   steps={"mlp": 800, "gru": 1500, "transformer": 1000, "fast-hebb": 800, "fast-rls": 500},
@@ -101,6 +102,15 @@ def run_seed(cfg, rung, device, seed, out, log, reuse=False, finetune_lr=None, f
             torch.random.set_rng_state(rng)
             roster["fast-rls-untrained"] = raw
 
+    teams = {}      # learners made out of trained ones, with nothing more trained: name -> how to build it from a dict of models
+    for name in trained:
+        if name.split("-")[0] in ASSIST:
+            teams[name + "+rls"] = lambda ms, n=name: assisted(ms[n])
+            if "fast-rls" in trained:
+                teams[name + "|fast-rls"] = lambda ms, n=name: either(ms[n], ms["fast-rls"])
+    for key, make in teams.items():
+        roster[key] = make(trained).to(device)
+
     m = {"rung": rung.name, "family": family, "finetune_lr": finetune_lr, "adapt": {}, "remember": {}, "extrapolate": {}, "drive": {},
          "sleep": {}, "poke": {}, "transfer": {}, "passes": {}, "train": hist,
          "sizes": {k: sum(p.numel() for p in v.parameters()) for k, v in trained.items()}}
@@ -129,6 +139,7 @@ def run_seed(cfg, rung, device, seed, out, log, reuse=False, finetune_lr=None, f
     m["drive"]["pid"] = T.test_drive(roster["truth"], B, device, s, rung, pid=True)
 
     # sleep: one day of the unseen kinds, consolidated with replay; then new unseen worlds and a forgetting check
+    rested = {}
     for key, log_xy in wake.items():
         slept = T.sleep(trained[key], log_xy, replay, cfg["sleep_steps"], cfg["batch"], device, seed, log=log)
         m["sleep"][key] = {"before": T.test_extrapolate(trained[key], B, device, s + 500, rung),      # same new worlds, unslept
@@ -136,8 +147,20 @@ def run_seed(cfg, rung, device, seed, out, log, reuse=False, finetune_lr=None, f
         b, a = m["sleep"][key]["before"], m["sleep"][key]["extrapolate"]
         log(f"slept  {key:<17} " + "  ".join(f"{f} {b[f]['away_late']:.2f} -> {a[f]['away_late']:.2f}" for f in a)
             + f"  adapt {m['adapt'][key]['switch_1s']:.2f} -> {m['sleep'][key]['adapt']['switch_1s']:.2f}")
-        del slept
+        rested[key] = slept
         release(device)
+    for key, make in teams.items():      # the same team, each member after its own night
+        try:
+            both = make(rested).to(device)
+        except KeyError:                 # a member did not sleep
+            continue
+        m["sleep"][key] = {"before": T.test_extrapolate(roster[key], B, device, s + 500, rung),
+                           "extrapolate": T.test_extrapolate(both, B, device, s + 500, rung), "adapt": T.test_adapt(both, B, device, s, rung)}
+        b, a = m["sleep"][key]["before"], m["sleep"][key]["extrapolate"]
+        log(f"rested {key:<17} " + "  ".join(f"{f} {b[f]['away_late']:.2f} -> {a[f]['away_late']:.2f}" for f in a)
+            + f"  adapt {m['adapt'][key]['switch_1s']:.2f} -> {m['sleep'][key]['adapt']['switch_1s']:.2f}")
+        release(device)
+    del rested
 
     # transfer: the same learners, no further training, in a stand-in for reality
     if reality:
