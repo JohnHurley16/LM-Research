@@ -47,3 +47,15 @@ Reading, with the caveat above:
 The trained models of Steps 2 and 3 are on the stopped pod's disk. With `--reuse --learners looped-3,gru,fast-rls` the pipeline loads them, tests the members and the teams, and sleeps the members: no training. The rows for `gru`, `looped-3` and `fast-rls` must come out as in `results/rung0-full-rows.txt`, which checks the run. About an hour of pod time.
 
 What would count: `looped-3|fast-rls` at the core's 0.12 settled and 0.67 on a revisit, and near RLS's 0.21 on crosswind and tether. That is the kill rule's win without the loss at home. It would still be a team that picks, and Step 3's point stands: a frozen model trained on the wider family needs no help on those two kinds.
+
+## The pod that could not be started again
+
+The test above could not start. Written down because the same will happen on the next rung.
+
+- A stopped pod keeps its disk on one machine and can only resume on that machine. The pod stopped at 13:00 UTC; at 14:20 the machine's GPU was rented to someone else, and it still was at 15:16. Free RTX 5090s elsewhere in the data center do not help.
+- RunPod's API cannot move a pod. Migration (a new pod on another machine, with `/workspace` copied over) and starting with CPUs only are offered in the console, when Start is pressed on a pod whose GPU is taken.
+- A moved pod starts with the same command as the old one. The old command cloned the repository when it did not find `pod/run_step.sh`, removing the folder first, and then ran the step. On a disk whose files had not arrived yet that would have removed the folder with the trained models as it was being copied, and started the whole of rung 0 again with its $14.90 limit. It was replaced before the move.
+- The pod's command now fetches `pod/boot.sh` to the container's own disk and runs it. `boot.sh` touches nothing on `/workspace` until the 24 models the test loads are there, the disk has not changed for a minute, the GPU works and every model loads. Then it brings the code up to date and starts `pod/teams.sh` once (`logs/teams-launched`), with what is left of 95 minutes on its clock. Any other start of the pod waits, and the command stops the pod after 30 minutes with nothing running (`touch /tmp/keep` holds it).
+- Tried on a pretend disk with stand-ins for the runs and for the stop: everything in place; files arriving over ten seconds after the start; no models; a model that does not load; no GPU; code that cannot be fetched; too little time left; a second start. The stop timer: idle, held, a run in progress, files arriving, and its own text in its own process line.
+
+For the next rung: put the runs on a network volume, which any machine in the data center can attach, or copy the models off the pod before it stops. They are a few megabytes.
