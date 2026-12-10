@@ -3,9 +3,8 @@
     nohup python3 pod/interim_loop.py > /workspace/logs/interim.log 2>&1 &
 
 Every two minutes it reads the seeds' logs. When another learner has finished in all seeds of a
-run, it tests the finished learners (pod/interim.py, three seeds at a time), merges the seeds and
-writes logs/interim-RUN.json: a short table of scores that pod/progress.py passes on to the
-dashboard. When a run's own results arrive it writes those in the same form, marked final. It
+run, it tests that learner (pod/interim.py, three seeds at a time), merges the seeds and writes
+logs/interim-RUN.json: a short table of scores that pod/progress.py passes on to the dashboard. When a run's own results arrive it writes those in the same form, marked final. It
 leaves when every run is done.
 """
 import glob
@@ -22,7 +21,7 @@ L = os.path.join(W, "logs")
 sys.path.insert(0, R)
 sys.path.insert(0, os.path.join(R, "dashboard"))
 from build_data import group, pair, tests_of  # noqa: E402
-from ladder.report import LABELS  # noqa: E402
+from ladder.report import LABELS, aggregate  # noqa: E402
 
 RUNS = [("rung0-full", "train", "rows.txt"), ("rung0-wide", "wide", "rows-rung0-wide.txt"), ("rung0-pieces-full", "train", "rows-rung0-pieces-full.txt")]
 COLUMNS = {"Adapt: settled": "adapt", "Remember: revisit, first second": "revisit", "Extrapolate: crosswind": "wind",
@@ -72,28 +71,44 @@ def publish(run, rows, count, seeds, final):
     os.replace(tmp, os.path.join(L, f"interim-{run}.json"))
 
 
-def wave(run, family, learners, seeds):
-    say(f"scoring {run}: {', '.join(learners)} over seeds {seeds}")
-    out, procs = os.path.join(W, "interim", run), []
+def scored(run, seeds):
+    """The learners already scored in every seed of the run."""
+    sets = []
+    for s in seeds:
+        try:
+            sets.append(set(json.load(open(os.path.join(W, "interim", run, f"seed{s}", "metrics.json")))["adapt"]))
+        except (OSError, ValueError, KeyError):
+            sets.append(set())
+    return set.intersection(*sets) if sets else set()
+
+
+def wave(run, family, new, count, seeds):
+    """Test the learners in `new` in every seed, three seeds at a time, and publish the table."""
+    say(f"scoring {run}: {', '.join(new)} over seeds {seeds}")
+    procs = []
     for s in seeds:
         while sum(p.poll() is None for p in procs) >= 3:
             time.sleep(2)
-        procs.append(subprocess.Popen([sys.executable, os.path.join(R, "pod", "interim.py"), run, str(s), ",".join(learners), family],
-                                      stdout=open(os.path.join(L, f"interim-{run}-seed{s}.out"), "w"), stderr=subprocess.STDOUT))
+        procs.append(subprocess.Popen([sys.executable, os.path.join(R, "pod", "interim.py"), run, str(s), ",".join(new), family],
+                                      stdout=open(os.path.join(L, f"interim-{run}-seed{s}.out"), "a"), stderr=subprocess.STDOUT))
     for p in procs:
         p.wait()
-    paths = sorted(glob.glob(os.path.join(out, "seed*", "metrics.json")))
-    if len(paths) >= 2:
-        subprocess.run([sys.executable, "-m", "ladder.report", out], cwd=R, capture_output=True)
-        metrics = json.load(open(os.path.join(out, "metrics_mean_std.json")))
-    elif paths:
-        metrics = json.load(open(paths[0]))
-    else:
+    per_seed = []
+    for s in seeds:
+        try:
+            per_seed.append(json.load(open(os.path.join(W, "interim", run, f"seed{s}", "metrics.json"))))
+        except (OSError, ValueError):
+            pass
+    whole = set.intersection(*[set(m["adapt"]) for m in per_seed]) if per_seed else set()
+    if not whole:
         say(f"no seed of {run} could be scored: see logs/interim-{run}-seed*.out")
         return
+    keep = lambda d: {k: v for k, v in d.items() if k in whole or k == "pid"}          # only what every seed has
+    trimmed = [{t: keep(m[t]) for t in ("adapt", "remember", "extrapolate", "drive")} for m in per_seed]
+    metrics = aggregate(trimmed) if len(trimmed) > 1 else trimmed[0]
     rows = table(tests_of(metrics, "error"), run)
-    publish(run, rows, len(learners), len(paths), False)
-    say(f"scored {run}: {len(rows)} rows from {len(paths)} seeds")
+    publish(run, rows, count, len(per_seed), False)
+    say(f"scored {run}: {len(rows)} rows from {len(per_seed)} seeds")
 
 
 def final_rows(path):
@@ -121,9 +136,11 @@ def main():
                     publish(run, table(final_rows(path), run), len(learners), len(seeds), True)
                     closed.add(run)
                     say(f"{run} is finished: its own results are in the table now")
-                elif learners and learners != last.get(run):
-                    wave(run, family, learners, seeds)
-                    last[run] = learners
+                else:
+                    new = [k for k in learners if k not in scored(run, seeds)]
+                    if new and (run, tuple(new)) != last.get(run):
+                        last[run] = (run, tuple(new))                       # one try per set of new learners
+                        wave(run, family, new, len(learners), seeds)
             except Exception as e:                                           # never let one bad pass end the loop
                 say(f"{run}: {type(e).__name__}: {e}")
         there = [r for r in RUNS if os.path.isdir(os.path.join(R, "runs", r[0]))]
