@@ -3,7 +3,7 @@
     nohup python3 pod/interim_loop.py > /workspace/logs/interim.log 2>&1 &
 
 Every two minutes it reads the seeds' logs. When another learner has finished in all seeds of a
-run, it tests that learner (pod/interim.py, three seeds at a time), merges the seeds and writes
+run, it tests that learner in the first three seeds (pod/interim.py), merges them and writes
 logs/interim-RUN.json: a short table of scores that pod/progress.py passes on to the dashboard. When a run's own results arrive it writes those in the same form, marked final. It
 leaves when every run is done.
 """
@@ -26,6 +26,10 @@ from ladder.report import LABELS, aggregate  # noqa: E402
 RUNS = [("rung0-full", "train", "rows.txt"), ("rung0-wide", "wide", "rows-rung0-wide.txt"), ("rung0-pieces-full", "train", "rows-rung0-pieces-full.txt")]
 COLUMNS = {"Adapt: settled": "adapt", "Remember: revisit, first second": "revisit", "Extrapolate: crosswind": "wind",
            "Extrapolate: tether": "tether", "Extrapolate: thick water": "thick", "Drive: craft lost": "lost"}
+# The scoring shares the pod with the runs, and a pod may only use so many cores: by default one seed
+# at a time, and the first three seeds of a run. The run's own results, at its end, cover every seed.
+PARALLEL = int(os.environ.get("INTERIM_PARALLEL", "1"))
+SEEDS = int(os.environ.get("INTERIM_SEEDS", "3"))
 iso = lambda: time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
 say = lambda *a: print(iso(), *a, flush=True)
 
@@ -42,7 +46,7 @@ def finished(run):
         done.append(set(started if re.search(r"^tested ", text, re.M) else started[:-1]))
         seeds.append(int(re.search(r"seed(\d+)", f).group(1)))
     common = set.intersection(*done) if done else set()
-    return [k for k in order if k in common], seeds
+    return [k for k in order if k in common], seeds[:SEEDS]
 
 
 def table(tests, run):
@@ -83,11 +87,11 @@ def scored(run, seeds):
 
 
 def wave(run, family, new, count, seeds):
-    """Test the learners in `new` in every seed, three seeds at a time, and publish the table."""
+    """Test the learners in `new` in each of the seeds, and publish the table."""
     say(f"scoring {run}: {', '.join(new)} over seeds {seeds}")
     procs = []
     for s in seeds:
-        while sum(p.poll() is None for p in procs) >= 3:
+        while sum(p.poll() is None for p in procs) >= PARALLEL:
             time.sleep(2)
         procs.append(subprocess.Popen([sys.executable, os.path.join(R, "pod", "interim.py"), run, str(s), ",".join(new), family],
                                       stdout=open(os.path.join(L, f"interim-{run}-seed{s}.out"), "a"), stderr=subprocess.STDOUT))
