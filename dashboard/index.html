@@ -50,6 +50,18 @@
   .lt-table .lt-num-cell { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; padding-right: 0; }
   .lt-details { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); line-height: 1.5; }
   .lt-details-body { margin: var(--cds-gap-xs) 0 0 0; }
+  .lt-h3 { font-size: var(--cds-font-size-body); font-weight: var(--cds-font-weight-medium); margin: var(--cds-gap-sm) 0 var(--cds-gap-xs) 0; }
+  .lt-pods { display: flex; flex-direction: column; gap: var(--cds-gap-xs); min-height: 28px; }
+  .lt-pod { display: flex; align-items: baseline; gap: var(--cds-gap-sm); flex-wrap: wrap; }
+  .lt-liverun { display: flex; flex-direction: column; gap: var(--cds-gap-xs); background: var(--color-panel); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); padding: var(--cds-pad-md); }
+  .lt-liverun[hidden], .lt-job[hidden] { display: none; }
+  .lt-livehead { margin: 0; line-height: 1.4; }
+  .lt-seeds { display: flex; flex-direction: column; gap: 6px; }
+  .lt-seed { display: grid; grid-template-columns: 4.2em minmax(0, 1fr); gap: 2px 10px; font-size: var(--cds-font-size-caption); align-items: baseline; }
+  .lt-seed .lt-progress { grid-column: 1 / -1; }
+  .lt-seed-name { font-weight: var(--cds-font-weight-medium); }
+  .lt-seed-what { color: var(--color-fg-muted); overflow-wrap: anywhere; }
+  .lt-button { font: inherit; font-size: var(--cds-font-size-caption); color: var(--color-fg); background: var(--color-panel); border: 1px solid var(--color-border-line); border-radius: 999px; padding: 2px 10px; cursor: pointer; }
 </style>
 
 <div class="lt">
@@ -62,7 +74,19 @@
     <div class="lt-tile"><span class="lt-label">Running now</span><b class="lt-mid dash-skeleton" data-draw="job" data-source="status" data-field="job" data-row="0">—</b></div>
     <div class="lt-tile"><span class="lt-label">GPU hours so far</span><b class="lt-big dash-skeleton" data-draw="hours" data-source="status" data-field="gpu_hours" data-row="0">—</b></div>
   </div>
-  <p class="lt-note">Last updated <span data-draw="updated" data-source="status" data-field="updated" data-row="0">—</span>. The page shows what was last sent to it; it does not watch the pod itself.</p>
+  <p class="lt-note">Last updated <span data-draw="updated" data-source="status" data-field="updated" data-row="0">—</span>. The steps and results below are what was last sent to this page. The live section is read from RunPod itself.</p>
+
+  <section class="lt-section" id="live">
+    <h2 class="lt-h2">Live from RunPod</h2>
+    <p class="lt-note">Read from your RunPod account when this page opens, and every minute while it stays open. <button type="button" class="lt-button lt-refresh">Refresh now</button><span data-draw="livetick"></span></p>
+    <div class="lt-pods dash-skeleton" data-draw="pods" data-source="pods"></div>
+    <div class="lt-liverun" hidden>
+      <div data-draw="livehead" data-source="live"></div>
+      <div class="lt-job" data-job="rung0-full" id="live-step2" hidden><h3 class="lt-h3">Step 2: the main result, five seeds</h3><div class="lt-seeds" data-draw="liveseeds" data-source="live"></div></div>
+      <div class="lt-job" data-job="rung0-wide" id="live-step3" hidden><h3 class="lt-h3">Step 3: the wider training family, three seeds</h3><div class="lt-seeds" data-draw="liveseeds" data-source="live"></div></div>
+      <div class="lt-job" data-job="rung0-pieces-full" id="live-step4" hidden><h3 class="lt-h3">Step 4: the pieces, three seeds</h3><div class="lt-seeds" data-draw="liveseeds" data-source="live"></div></div>
+    </div>
+  </section>
 
   <section class="lt-section" id="plan">
     <h2 class="lt-h2">The plan, step by step</h2>
@@ -282,5 +306,93 @@
     }));
   });
   dash.draw('pxnote', function (el) { var d = dash.data('pixels'); el.textContent = d.status === 'ok' && d.data.length ? d.data[0].run : '—'; });
+
+  // Live from RunPod: which pods are rented, and what the running one says about itself.
+  var livePod = null;
+  dash.loader('pods', {
+    description: 'Keeps the pods rented for this project (their names start with "ladder") and the columns this page shows.',
+    fn: function (o) {
+      var pods = (o.answer && o.answer.pods) || [];
+      return pods.filter(function (p) { return /^ladder/.test(p.name || ''); }).map(function (p) {
+        return { id: p.id, name: p.name, status: p.status, gpu: String((p.gpu && p.gpu.id) || '').replace(/^NVIDIA (GeForce )?/, ''), cloud: p.cloud, price: p.cost, started: p.startedAt || p.createdAt };
+      });
+    }
+  });
+  dash.loader('live', {
+    description: 'The pod answers with one line of JSON, written by /workspace/progress.py. This takes its rows as they are.',
+    fn: function (o) {
+      var a = o.answer || {};
+      if (a.exitCode !== 0 || !a.stdout) throw new Error(a.stderr || a.detail || 'The pod gave no report.');
+      return JSON.parse(a.stdout).rows;
+    }
+  });
+  dash.onData(function () {
+    var d = dash.data('pods');
+    var up = d.status === 'ok' ? d.data.filter(function (p) { return p.status === 'RUNNING'; }) : [];
+    livePod = up.length ? up[0].id : null;
+    if (livePod && dash.params().pod !== livePod) { dash.setParams({ pod: livePod }); return; }
+    var lv = livePod ? dash.data('live') : null, rows = lv && lv.status === 'ok' ? lv.data : [];
+    document.querySelectorAll('.lt-liverun').forEach(function (b) { b.hidden = !livePod; });
+    document.querySelectorAll('.lt-job').forEach(function (b) {
+      var job = b.getAttribute('data-job');
+      b.hidden = !rows.some(function (r) { return r.job === job; });
+    });
+  });
+  function meter(pct, where) {
+    var p = make('div', 'lt-progress'), bar = make('div', 'lt-bar'), fill = make('div', 'lt-bar-fill');
+    fill.style.width = Math.max(0, Math.min(100, +pct)) + '%'; bar.appendChild(fill); p.appendChild(bar);
+    p.appendChild(mark(make('span', null, String(Math.round(+pct))), 'live', 'progress', where)); p.appendChild(make('span', null, '%'));
+    return p;
+  }
+  function words(parent, text) { parent.appendChild(document.createTextNode(text)); }
+  dash.draw('pods', function (el) {
+    var d = dash.data('pods');
+    if (d.status === 'loading') return;
+    settle(el);
+    if (d.status === 'connect' || d.status === 'declined') { el.textContent = 'Allow this page to use RunPod to see what is running.'; return; }
+    if (d.status !== 'ok') { el.textContent = 'RunPod did not answer.'; return; }
+    if (!d.data.length) { el.textContent = 'No pod is rented for this project right now.'; return; }
+    el.replaceChildren.apply(el, d.data.map(function (p) {
+      var where = 'id=' + p.id, row = make('div', 'lt-pod'), since = make('span', 'lt-note');
+      row.appendChild(mark(make('b', null, p.gpu), 'pods', 'gpu', where));
+      row.appendChild(mark(make('span', 'lt-chip lt-chip-' + (p.status === 'RUNNING' ? 'running' : 'idle'), p.status === 'RUNNING' ? 'Running' : (p.status === 'EXITED' ? 'Stopped' : p.status)), 'pods', 'status', where));
+      words(since, 'since '); since.appendChild(mark(make('span', null, when(new Date(p.started))), 'pods', 'started', where));
+      words(since, ', $'); since.appendChild(mark(make('span', null, (+p.price).toFixed(2)), 'pods', 'price', where)); words(since, ' an hour');
+      row.appendChild(since);
+      return row;
+    }));
+  });
+  dash.draw('livehead', function (el) {
+    var d = dash.data('live');
+    var r = d.status === 'ok' ? d.data.filter(function (x) { return x.kind === 'pod'; })[0] : null;
+    if (!r) {
+      if (d.status !== 'loading') el.textContent = d.status === 'error' ? 'The pod did not answer.' : '—';
+      return;
+    }
+    var where = 'key=pod', head = make('p', 'lt-livehead'), facts = make('p', 'lt-note'), kids = [head];
+    head.appendChild(mark(make('b', null, r.state), 'live', 'state', where)); words(head, ': ');
+    head.appendChild(mark(make('span', null, r.detail), 'live', 'detail', where));
+    if (r.progress != null) kids.push(meter(r.progress, where));
+    if (r.eta) { words(facts, 'Should finish about '); facts.appendChild(mark(make('span', null, when(new Date(r.eta))), 'live', 'eta', where)); words(facts, '. '); }
+    if (r.cost != null) { words(facts, '$'); facts.appendChild(mark(make('span', null, (+r.cost).toFixed(2)), 'live', 'cost', where)); words(facts, ' spent on this pod so far. '); }
+    if (r.gpu) { words(facts, 'GPU '); facts.appendChild(mark(make('span', null, r.gpu), 'live', 'gpu', where)); words(facts, '. '); }
+    words(facts, 'The pod said so at '); facts.appendChild(mark(make('span', null, when(new Date(r.updated))), 'live', 'updated', where)); words(facts, '.');
+    kids.push(facts);
+    el.replaceChildren.apply(el, kids);
+  });
+  dash.draw('liveseeds', function (el) {
+    var box = el.closest('.lt-job'), job = box ? box.getAttribute('data-job') : '', d = dash.data('live');
+    var rows = d.status === 'ok' ? d.data.filter(function (r) { return r.kind === 'seed' && r.job === job; }) : [];
+    el.replaceChildren.apply(el, rows.map(function (r) {
+      var where = 'key=' + r.key, row = make('div', 'lt-seed');
+      row.appendChild(mark(make('span', 'lt-seed-name', r.label), 'live', 'label', where));
+      row.appendChild(mark(make('span', 'lt-seed-what', r.detail), 'live', 'detail', where));
+      row.appendChild(meter(r.progress, where));
+      return row;
+    }));
+  });
+  function refreshLive() { dash.refresh('pods'); if (livePod) dash.refresh('live'); }
+  dash.draw('livetick', { mount: function () { return setInterval(refreshLive, 60000); }, update: function () {}, unmount: function (el, timer) { clearInterval(timer); } });
+  document.querySelectorAll('.lt-refresh').forEach(function (b) { b.addEventListener('click', refreshLive); });
 })();
 </script>

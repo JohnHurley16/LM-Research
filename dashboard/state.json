@@ -1,8 +1,8 @@
 {
-  "headline": "Steps 0 and 1 are done: the code runs on a GPU, and five seeds of the main run will take about seven and a half hours side by side. The watching track ran early on the same pod. Nothing is running now. Next is Step 2, the main result.",
-  "pod": "None running",
-  "job": "Nothing",
-  "gpu_hours": 0.7,
+  "headline": "Steps 2, 3 and 4 are starting together on a rented RTX 5090 at $1.39 an hour. The pod checks and times itself first, then runs all three side by side. Expect about 8.5 hours and $12. It stops itself at $15.",
+  "pod": "RTX 5090 on RunPod, $1.39 an hour",
+  "job": "Steps 2, 3 and 4, starting",
+  "gpu_hours": 0.9,
   "steps": {
     "7-rung2-full": {
       "status": "Not ready",
@@ -28,6 +28,24 @@
       "finished": "2026-12-10T00:48:00+00:00",
       "verdict": "No, not at this size. After 3,000 training steps the two watchers tie on four of the five kinds, and the pixel watcher leads on the fifth: gravity flips, 91% against 82%. Neither has object permanence. Every time, the ball coming back out from behind the screen surprised them more than its never coming out.",
       "note": "Run early, on spare time of the pod rented for Steps 0 and 1. Nothing else depends on it. Five seeds, where the plan asked for one. The lead the latent watcher showed at 400 steps, on a ball that vanishes, is gone at 3,000."
+    },
+    "2-rung0-full": {
+      "status": "Running",
+      "progress": 0,
+      "started": "2026-12-10T01:39:43+00:00",
+      "note": "Started 8:39 PM on an RTX 5090. Five seeds side by side, 20,000 training steps each. Two cheaper machines were tried first: one had a broken GPU, the other was about twice as slow, which would have cost more in the end."
+    },
+    "3-rung0-wide": {
+      "status": "Running",
+      "progress": 0,
+      "started": "2026-12-10T01:39:43+00:00",
+      "note": "Three seeds, on the same pod beside Step 2. Runs barely slow each other, so this costs almost nothing extra."
+    },
+    "4-pieces": {
+      "status": "Running",
+      "progress": 0,
+      "started": "2026-12-10T01:39:43+00:00",
+      "note": "Three seeds, on the same pod beside Steps 2 and 3."
     }
   },
   "runs": [
