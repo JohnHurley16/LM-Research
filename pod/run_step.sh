@@ -2,11 +2,14 @@
 # One step of PLAN.md on a rented pod, with nobody watching.
 #
 # This is the container's command, so it runs again if the container restarts, and every stage
-# picks up where it left off. It keeps one line in logs/status, and it stops the pod itself:
-# at once if the GPU does not work, when the money for the run is spent, after an hour on hold,
-# and an hour after the results are ready.
+# picks up where it left off. It keeps one line in logs/status (python3 /workspace/progress.py
+# turns that and the logs into a report), and it stops the pod itself: at once if the GPU does
+# not work, ten minutes after finding the machine too slow for the money, when the money for the
+# run is spent, and an hour after the results are ready.
 #
-#   PRICE  dollars per hour for this pod        CAP  dollars the whole run may cost
+#   PRICE      dollars per hour for this pod        CAP  dollars the whole run may cost
+#   AUTOSTART  1: start the run as soon as the machine has passed (the default)
+#              0: time the machine, then wait for the file logs/go before starting
 #
 # The default is Step 2: rung 0, full preset, five seeds side by side.
 set -u
@@ -22,24 +25,22 @@ DEVICE=${DEVICE:-cuda}
 EXTRA=${EXTRA_ARGS:-}
 PRICE=${PRICE:-0.25}
 CAP=${CAP:-3.00}
-WAIT=${WAIT_SECONDS:-3600}          # how long to sit on hold, or to wait for the results to be collected
+AUTOSTART=${AUTOSTART:-1}
+WAIT=${WAIT_SECONDS:-3600}          # how long to wait for the word to start, or for the results to be collected
+HOLD=${HOLD_SECONDS:-600}           # how long to stay up after giving up, so that the reason can be read
 mkdir -p "$L" "$OUT"
 cd "$R" || exit 1
+cp pod/progress.py "$W/progress.py"
 export PYTHONUNBUFFERED=1 OMP_NUM_THREADS=2 MKL_NUM_THREADS=2 PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
 
-say() { echo "$(date -u +%Y-%m-%dT%H:%M:%SZ) $*" | tee "$L/status" >> "$L/step.log"; }
-API=https://rest.runpod.io/v1/pods/${RUNPOD_POD_ID:-}
-stop_pod() {       # keeps the pod's disk. By the command-line tool, or failing that by RunPod's web interface
-  if [ -n "${STOP_COMMAND:-}" ]; then $STOP_COMMAND
-  else runpodctl stop pod "${RUNPOD_POD_ID:-}" || curl -s -X POST "$API/stop" -H "Authorization: Bearer ${RUNPOD_API_KEY:-}"
-  fi >> "$L/step.log" 2>&1
+say() { echo "$(date -u +%Y-%m-%dT%H:%M:%SZ) $*" | tee "$L/status" | tee -a "$L/step.log"; }     # also to the container's own log
+stop_pod() {       # keeps the pod's disk. The key a pod is given lets it stop itself, and little else.
+  if [ -n "${STOP_COMMAND:-}" ]; then $STOP_COMMAND; else runpodctl stop pod "${RUNPOD_POD_ID:-}"; fi >> "$L/step.log" 2>&1
 }
 remove_pod() {     # gives the pod up: for a machine that is no use
-  if [ -n "${STOP_COMMAND:-}" ]; then $STOP_COMMAND
-  else runpodctl remove pod "${RUNPOD_POD_ID:-}" || curl -s -X DELETE "$API" -H "Authorization: Bearer ${RUNPOD_API_KEY:-}" || stop_pod
-  fi >> "$L/step.log" 2>&1
+  if [ -n "${STOP_COMMAND:-}" ]; then $STOP_COMMAND; else runpodctl remove pod "${RUNPOD_POD_ID:-}" || runpodctl stop pod "${RUNPOD_POD_ID:-}"; fi >> "$L/step.log" 2>&1
 }
-hold() { say "HELD $*"; sleep "$WAIT"; say "STOPPED after waiting on hold: $*"; stop_pod; sleep infinity; }
+hold() { say "HELD $*"; sleep "$HOLD"; say "STOPPED $*"; stop_pod; sleep infinity; }
 
 # Started again by hand after the run was finished and the pod had stopped itself: someone wants the files. Do nothing.
 if [ -f "$L/run.done" ] && [ -f "$L/stopped" ]; then
@@ -53,9 +54,6 @@ START=$(cat "$L/started")
 BUDGET=$(python3 -c "print(int($CAP / $PRICE * 3600) - 300)")
 ( left=$(( START + BUDGET - $(date +%s) )); [ "$left" -gt 0 ] && sleep "$left"; say "STOPPED the money for this run is spent ($CAP dollars at $PRICE an hour)"; touch "$L/stopped"; stop_pod ) &
 WATCHDOG=$!
-if [ -z "${STOP_COMMAND:-}" ] && ! runpodctl get pod "${RUNPOD_POD_ID:-}" > "$L/runpodctl.log" 2>&1; then
-  echo "$(date -u +%Y-%m-%dT%H:%M:%SZ) WARNING runpodctl cannot reach RunPod from here: this pod may not be able to stop itself" >> "$L/step.log"
-fi
 
 # The machine. A GPU that does not answer is a reason to leave at once.
 if [ "$DEVICE" = cuda ] && ! python3 -c "import torch; x = torch.randn(512, 512, device='cuda'); print(float((x @ x).sum()))" > "$L/cuda.log" 2>&1; then
@@ -106,6 +104,14 @@ EOF
 fi
 if ! grep -q "^verdict GO" "$L/speed.txt"; then
   hold "this machine is too slow for the money, or the timing failed: $(tr '\n' ' ' < "$L/speed.txt")"
+fi
+
+# The word to start, where it was asked to wait for one.
+if [ "$AUTOSTART" != 1 ] && [ ! -f "$L/go" ] && [ ! -f "$L/launched" ]; then
+  say "READY this machine fits the money, waiting for the word to start: $(tr '\n' ' ' < "$L/speed.txt")"
+  waited=0
+  while [ ! -f "$L/go" ] && [ "$waited" -lt "$WAIT" ]; do sleep 5; waited=$((waited + 5)); done
+  if [ ! -f "$L/go" ]; then say "STOPPED nobody gave the word to start"; stop_pod; sleep infinity; fi
 fi
 
 # The run. A seed that was interrupted loads the learners it had finished and carries on.

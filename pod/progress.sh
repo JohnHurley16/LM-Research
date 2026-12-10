@@ -5,7 +5,6 @@ L=$W/logs
 OUT=$W/LM-Research/runs/${RUN_NAME:-rung0-full}
 echo "now $(date -u +%Y-%m-%dT%H:%M:%SZ) $(date +%s)"
 echo "status $(cat "$L/status" 2> /dev/null)"
-grep -h WARNING "$L/step.log" 2> /dev/null | tail -n 1
 [ -f "$L/started" ] && echo "started $(cat "$L/started")"
 [ -f "$L/launched" ] && echo "launched $(cat "$L/launched")"
 [ -f "$L/speed.txt" ] && echo "speed $(tr '\n' ' ' < "$L/speed.txt")"
