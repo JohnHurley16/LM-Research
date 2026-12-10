@@ -5,8 +5,9 @@
 #   nohup bash pod/teams.sh [MINUTES] > /workspace/logs/teams.out 2>&1 &
 #
 # on a pod where runs/rung0-full (seeds 0-4) and runs/rung0-wide (seeds 0-2) are finished. The pod is stopped
-# MINUTES after this starts (default 95) whatever has happened; ten minutes after both runs are in; or at once
-# when logs/teams-collected appears. Results: logs/rows-rung0-teams.txt and logs/rows-rung0-teams-wide.txt.
+# MINUTES after this starts (default 95) whatever has happened; ten minutes after both runs are in (COLLECT_SECONDS,
+# for a pod nobody may be watching: pod/boot.sh waits longer, so that the results are not left on a stopped pod);
+# or at once when logs/teams-collected appears. Results: logs/rows-rung0-teams.txt and logs/rows-rung0-teams-wide.txt.
 set -u
 W=${WORKDIR:-/workspace}
 R=$W/LM-Research
@@ -46,6 +47,6 @@ wait $a $b
 
 say "DONE the combined learners. Results: $L/rows-rung0-teams.txt and $L/rows-rung0-teams-wide.txt"
 waited=0
-while [ ! -f "$L/teams-collected" ] && [ "$waited" -lt 600 ]; do sleep 10; waited=$((waited + 10)); done
+while [ ! -f "$L/teams-collected" ] && [ "$waited" -lt "${COLLECT_SECONDS:-600}" ]; do sleep 10; waited=$((waited + 10)); done
 say "STOPPED the combined learners are done; results $([ -f "$L/teams-collected" ] && echo collected || echo 'not collected yet'). The files are on this pod's disk."
 stop_pod
