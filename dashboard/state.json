@@ -1,7 +1,7 @@
 {
   "headline": "All three rung-0 steps are finished, and the final tables are below. Step 2: the idea survives its kill rule but is not confirmed. RLS fast weights beat all three frozen models on crosswind and tether (0.21 against 0.65 at best), and lose on thick water and on revisits. Step 3: those two wins are about coverage, not architecture. What does hold up: after a night of sleep, RLS is the best learner on tether and thick water. The Hebbian rule is not good enough, and the looped core is the best learner overall. The pod stopped itself at 8:00 AM; the whole run cost $15.76.",
-  "pod": "RTX 5090 on RunPod, stopped since 8:00 AM. The GPU on its machine is rented to someone else, and at noon RunPod had no other RTX 5090 free to move the pod to. Waiting: the start is retried every hour.",
-  "job": "Nothing is running, and nothing is being billed but the stopped pod's storage. Next is the full-size test of the combined learners (a frozen model working together with RLS): about an hour and $1.50, $2.20 at most. It starts by itself as soon as the pod comes up.",
+  "pod": "RTX 5090 on RunPod, moved to a free machine at 2:33 PM and running. It stops itself when the results are in, and at 4:06 PM at the latest.",
+  "job": "Since 2:35 PM: the full-size test of the combined learners (a frozen model working together with RLS), on the models trained last night. Nothing is trained, so it should take about 45 minutes; $2.16 at most. Progress is in the live section below.",
   "gpu_hours": 12.2,
   "steps": {
     "7-rung2-full": {
