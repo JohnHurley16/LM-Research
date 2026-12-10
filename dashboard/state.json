@@ -1,0 +1,83 @@
+{
+  "headline": "Steps 0 and 1 are done: the code runs on a GPU, and five seeds of the main run will take about seven and a half hours side by side. The watching track ran early on the same pod. Nothing is running now. Next is Step 2, the main result.",
+  "pod": "None running",
+  "job": "Nothing",
+  "gpu_hours": 0.7,
+  "steps": {
+    "7-rung2-full": {
+      "status": "Not ready",
+      "note": "The Remember test and the memory bank need fixing on this rung before it is worth five seeds."
+    },
+    "0-machine": {
+      "status": "Done",
+      "started": "2026-12-10T00:11:00+00:00",
+      "finished": "2026-12-10T00:51:00+00:00",
+      "verdict": "Yes. All 22 tests pass on the GPU, among them a short run of every rung end to end, and the hardest rung carried into both stand-ins for reality.",
+      "note": "One fault found and fixed on the way: the code started a thread for every core of the host machine, 120 of them, and stalled. It now caps its threads. The planned smoke run of the hardest rung was cut short: its contact simulation is slow on a GPU at this small size, over a minute per learner. The two stand-ins for reality were checked directly on that rung instead."
+    },
+    "1-timing": {
+      "status": "Done",
+      "started": "2026-12-10T00:24:00+00:00",
+      "finished": "2026-12-10T00:44:00+00:00",
+      "verdict": "Five seeds side by side take about 7.5 hours on one GPU: 6.5 hours of training, 0.7 of sleep and 10 minutes of tests. That is about $10 on the RTX 5090 used here. The card is not the limit. Each run is held back by one CPU core, so a cheaper card should do the same job.",
+      "note": "Measured at full size with 30 training steps and 40 sleep steps per learner, five seeds at once, then scaled to 20,000 and 2,000. A fast-weight learner needs 0.2 to 0.3 seconds per training step, a frozen model under 0.02. Seeds barely slow each other: ten side by side cost each about 10%. On CPU alone, one seed would need 30 hours of training."
+    },
+    "8-pixels": {
+      "status": "Done",
+      "started": "2026-12-10T00:45:00+00:00",
+      "finished": "2026-12-10T00:48:00+00:00",
+      "verdict": "No, not at this size. After 3,000 training steps the two watchers tie on four of the five kinds, and the pixel watcher leads on the fifth: gravity flips, 91% against 82%. Neither has object permanence. Every time, the ball coming back out from behind the screen surprised them more than its never coming out.",
+      "note": "Run early, on spare time of the pod rented for Steps 0 and 1. Nothing else depends on it. Five seeds, where the plan asked for one. The lead the latent watcher showed at 400 steps, on a ball that vanishes, is gone at 3,000."
+    }
+  },
+  "runs": [
+    {
+      "run": "cpu-rung0-quick",
+      "label": "Rung 0, quick preset (CPU)",
+      "kind": "CPU plumbing run",
+      "rung": 0,
+      "seeds": 1,
+      "trained": "500 to 1,500 steps",
+      "when": "2026-12-08",
+      "metrics": "sample_run/metrics.json",
+      "note": "A plumbing run on a 2-core CPU: one seed, about a thousand training steps, 96 streams. It shows the code runs and learns. It is not a result."
+    },
+    {
+      "run": "cpu-rung1-small",
+      "label": "Rung 1, 400 steps (CPU)",
+      "kind": "CPU plumbing run",
+      "rung": 1,
+      "seeds": 1,
+      "trained": "400 steps",
+      "when": "2026-12-08",
+      "metrics": "sample_run/small-rung1-metrics.json",
+      "note": "A plumbing run on a 2-core CPU: one seed, 400 training steps, 96 streams. Every learner is badly under-trained. It is not a result."
+    },
+    {
+      "run": "cpu-rung2-small",
+      "label": "Rung 2, 400 steps (CPU)",
+      "kind": "CPU plumbing run",
+      "rung": 2,
+      "seeds": 1,
+      "trained": "400 steps",
+      "when": "2026-12-08",
+      "metrics": "sample_run/small-rung2-metrics.json",
+      "note": "A plumbing run on a 2-core CPU: one seed, 400 training steps, 96 streams. Nobody has learned contact at this size. It is not a result."
+    },
+    {
+      "run": "cpu-pieces",
+      "label": "Pieces on rung 0 (CPU)",
+      "kind": "CPU plumbing run",
+      "rung": 0,
+      "seeds": 1,
+      "trained": "500 to 1,500 steps",
+      "when": "2026-12-08",
+      "metrics": "sample_run/small-pieces-metrics.json",
+      "note": "A plumbing run on a 2-core CPU: one seed, quick-preset sizes. It compares the looped core and the sparse and ternary blocks with the basics. It is not a result."
+    }
+  ],
+  "pixels": {
+    "file": "results/pixels-3000-steps-gpu.json",
+    "label": "3,000 training steps, five seeds, RTX 5090, December 9"
+  }
+}

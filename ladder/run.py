@@ -40,6 +40,12 @@ PRESETS = {
 }
 
 
+def release(device):
+    """Hand cached GPU memory back between learners: seeds run side by side on one card and each keeps what it has touched."""
+    if str(device).startswith("cuda"):
+        torch.cuda.empty_cache()
+
+
 def run_seed(cfg, rung, device, seed, out, log, reuse=False, finetune_lr=None, family="train", reality=()):
     os.makedirs(os.path.join(out, "models"), exist_ok=True)
     torch.manual_seed(seed)
@@ -60,6 +66,7 @@ def run_seed(cfg, rung, device, seed, out, log, reuse=False, finetune_lr=None, f
                                    keep_replay=cfg["replay"] if replay is None else 0, family=family, pool=pool)
             torch.save(model.state_dict(), path)
             replay = replay or rp
+            release(device)
         trained[name] = model
     if not replay and cfg["replay"]:      # everything was reloaded: draw replay flights afresh from the same generator
         g = make_gen(seed * 1000 + 7, device)
@@ -117,6 +124,7 @@ def run_seed(cfg, rung, device, seed, out, log, reuse=False, finetune_lr=None, f
         ex = m["extrapolate"][key]
         log(f"tested {key:<17} adapt {m['adapt'][key]['switch_1s']:.2f}/{m['adapt'][key]['switch_settled']:.2f}  revisit {m['remember'][key]['revisit_1s']:.2f}  "
             + "  ".join(f"{f} {ex[f]['away_late']:.2f}" for f in ex) + f"  drive {m['drive'][key]['miss_settled']:.2f} m  ({time.time() - t0:.0f}s)")
+        release(device)
     m["drive"]["pid"] = T.test_drive(roster["truth"], B, device, s, rung, pid=True)
 
     # sleep: one day of the unseen kinds, consolidated with replay; then new unseen worlds and a forgetting check
@@ -127,6 +135,8 @@ def run_seed(cfg, rung, device, seed, out, log, reuse=False, finetune_lr=None, f
         b, a = m["sleep"][key]["before"], m["sleep"][key]["extrapolate"]
         log(f"slept  {key:<17} " + "  ".join(f"{f} {b[f]['away_late']:.2f} -> {a[f]['away_late']:.2f}" for f in a)
             + f"  adapt {m['adapt'][key]['switch_1s']:.2f} -> {m['sleep'][key]['adapt']['switch_1s']:.2f}")
+        del slept
+        release(device)
 
     # transfer: the same learners, no further training, in a stand-in for reality
     if reality:

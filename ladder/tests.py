@@ -180,6 +180,9 @@ def sleep(learner, wake, replay, steps, batch, device, seed, lr=5e-4, log=print)
     replay of older flights so that learning the new kind of world does not cost the old ones.
     """
     slept = copy.deepcopy(learner)
+    for mod in slept.modules():      # a copied GRU's weights are scattered on a GPU: cuDNN would re-pack them at every call
+        if isinstance(mod, torch.nn.RNNBase):
+            mod.flatten_parameters()
     slept.train()
     opt = torch.optim.Adam(slept.parameters(), lr=lr)
     gen = torch.Generator().manual_seed(seed)

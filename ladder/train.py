@@ -13,10 +13,14 @@ from .core import A_SCALE, flights, make_gen
 
 
 def make_pool(rung, n: int, batch: int, T: int, device, seed: int, family: str = "train"):
-    """n training flights generated once, so that slow worlds are not re-simulated for every learner."""
+    """n training flights generated once, so that slow worlds are not re-simulated for every learner.
+
+    Flown on `device`, kept in main memory. At full size the pool is 0.7 GB, and seeds run side by
+    side on one card: that much GPU memory in every process is what would not fit a 16 GB card.
+    """
     gen, parts = make_gen(seed, device), []
     for _ in range(max(1, math.ceil(n / batch))):
-        parts.append(flights(rung, batch, T, device, gen, family=family))
+        parts.append(tuple(t.cpu() for t in flights(rung, batch, T, device, gen, family=family)))
     return tuple(torch.cat([p[i] for p in parts]) for i in range(3))
 
 
@@ -36,8 +40,8 @@ def train(model, steps: int, batch: int, T: int, device, seed: int, lr: float = 
         if pool is None:
             X, Y, A = flights(rung, batch, T, device, gen, family=family)
         else:
-            idx = torch.randint(pool[0].shape[0], (batch,), generator=gen, device=device)
-            X, Y, A = pool[0][idx], pool[1][idx], pool[2][idx]
+            idx = torch.randint(pool[0].shape[0], (batch,), generator=gen, device=device).to(pool[0].device)
+            X, Y, A = (t[idx].to(device) for t in pool)      # the draw is the same wherever the pool is kept
         pred = model.unroll(X, Y)
         loss = rung.loss(pred, Y, model.sc)
         extra = model.extra_loss() if hasattr(model, "extra_loss") else 0.0

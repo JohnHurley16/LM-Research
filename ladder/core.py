@@ -9,7 +9,16 @@ predicts the acceleration reading `y` (out_dim numbers) that arrives after the t
 """
 from __future__ import annotations
 
+import os
+
 import torch
+
+# These models are tiny: extra CPU threads buy nothing, and too many are ruinous. A cloud pod's
+# container sees every core of its host (120 on the first one tried) but may use only a dozen,
+# and torch then spins a thread per visible core. The first GPU test run stalled on exactly that.
+# OMP_NUM_THREADS, if set, still wins.
+if "OMP_NUM_THREADS" not in os.environ:
+    torch.set_num_threads(min(4, torch.get_num_threads()))
 
 DT = 0.05            # seconds per tick (20 Hz)
 A_SCALE = 10.0       # errors are reported in units of this many m/s^2 per unit of scaled output

@@ -1,0 +1,286 @@
+<meta name="dash-one-writer">
+<meta name="dash-form" content="dashboard">
+<style>
+  .lt { display: flex; flex-direction: column; gap: var(--cds-gap-lg); color: var(--color-fg); font-family: var(--font-anthropic-sans); font-size: var(--cds-font-size-body); }
+  .lt-title { font-family: var(--font-anthropic-serif); font-weight: 400; font-size: var(--cds-font-size-title); margin: 0; }
+  .lt-h2 { font-size: var(--cds-font-size-heading); font-weight: var(--cds-font-weight-medium); margin: 0 0 var(--cds-gap-xs) 0; }
+  .lt-lead { margin: 0; font-size: var(--cds-font-size-heading); line-height: 1.35; min-height: 1.4em; }
+  .lt-note { margin: 0; color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); line-height: 1.45; }
+  .lt-section { display: flex; flex-direction: column; gap: var(--cds-gap-sm); }
+  .lt-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: var(--cds-gap-sm); }
+  .lt-tile { background: var(--color-panel); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); padding: var(--cds-pad-md); display: flex; flex-direction: column; gap: var(--cds-gap-xs); min-height: 64px; }
+  .lt-label { color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); }
+  .lt-big { font-family: var(--font-anthropic-serif); font-weight: 400; font-size: var(--cds-font-size-title); font-variant-numeric: tabular-nums; line-height: 1.1; }
+  .lt-mid { font-weight: var(--cds-font-weight-medium); line-height: 1.3; overflow-wrap: anywhere; }
+  .lt-steps { display: flex; flex-direction: column; gap: var(--cds-gap-sm); min-height: 320px; }
+  .lt-step { background: var(--color-panel); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); padding: var(--cds-pad-md); display: flex; flex-direction: column; gap: var(--cds-gap-xs); }
+  .lt-step-head { display: flex; align-items: baseline; gap: var(--cds-gap-sm); flex-wrap: wrap; }
+  .lt-num { font-variant-numeric: tabular-nums; color: var(--color-fg-muted); min-width: 1.2em; }
+  .lt-step-title { font-weight: var(--cds-font-weight-medium); flex: 1 1 12em; }
+  .lt-chip { display: inline-flex; align-items: center; gap: 6px; font-size: var(--cds-font-size-caption); border: 1px solid var(--color-border-line); border-radius: 999px; padding: 2px 10px; white-space: nowrap; }
+  .lt-chip::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--cds-chart-muted); }
+  .lt-chip-done::before { background: var(--color-ok); }
+  .lt-chip-running::before { background: var(--color-warn); }
+  .lt-chip-failed::before { background: var(--color-bad); }
+  .lt-chip-notready::before { background: transparent; border: 2px solid var(--color-warn); box-sizing: border-box; }
+  .lt-q { margin: 0; line-height: 1.4; }
+  .lt-step-note { margin: 0; color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); line-height: 1.45; }
+  .lt-verdict { margin: 0; font-weight: var(--cds-font-weight-medium); line-height: 1.4; }
+  .lt-bar { height: 6px; border-radius: 3px; background: var(--color-border-line); overflow: hidden; flex: 1 1 auto; }
+  .lt-bar-fill { height: 100%; background: var(--color-fg); }
+  .lt-progress { display: flex; align-items: center; gap: var(--cds-gap-sm); font-size: var(--cds-font-size-caption); font-variant-numeric: tabular-nums; }
+  .lt-more { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); }
+  .lt-more-body { margin: var(--cds-gap-xs) 0 0 0; line-height: 1.45; }
+  .lt-controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: var(--cds-gap-sm); }
+  .lt-control { display: flex; flex-direction: column; gap: var(--cds-gap-xs); min-width: 0; }
+  .lt-control .dash-select { width: 100%; max-width: 100%; }
+  .lt-chart { position: relative; min-height: 360px; }
+  .lt-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); margin-bottom: var(--cds-gap-xs); }
+  .lt-key { display: inline-flex; align-items: center; gap: 6px; }
+  .lt-swatch { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+  .lt-chart .lt-rowlabel { fill: var(--color-fg); font-size: 12px; }
+  .lt-chart .lt-rowval { fill: var(--color-fg); font-size: 12px; font-variant-numeric: tabular-nums; }
+  .lt-chart .lt-tick { fill: var(--cds-text-secondary); font-size: 11px; font-variant-numeric: tabular-nums; }
+  .lt-tip { position: absolute; pointer-events: none; background: var(--cds-surface-popover); border: 1px solid var(--cds-border); box-shadow: var(--cds-shadow-popover); border-radius: var(--cds-radius); padding: 6px 10px; font-size: var(--cds-font-size-caption); line-height: 1.4; max-width: 240px; z-index: 2; }
+  .lt-tip-sub { color: var(--cds-text-secondary); }
+  .lt-tablewrap { overflow-x: auto; }
+  .lt-table { border-collapse: collapse; width: 100%; font-size: var(--cds-font-size-caption); }
+  .lt-table .lt-th, .lt-table .lt-td { text-align: left; padding: 6px 10px 6px 0; border-bottom: 1px solid var(--color-border-line); vertical-align: top; }
+  .lt-table .lt-th { color: var(--color-fg-muted); font-weight: var(--cds-font-weight-medium); }
+  .lt-table .lt-num-cell { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; padding-right: 0; }
+  .lt-details { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); line-height: 1.5; }
+  .lt-details-body { margin: var(--cds-gap-xs) 0 0 0; }
+</style>
+
+<div class="lt">
+  <h1 class="lt-title" id="top">Ladder test runs</h1>
+  <p class="lt-lead dash-skeleton" id="headline" data-draw="headline" data-source="status" data-field="headline" data-row="0">—</p>
+
+  <div class="lt-tiles" id="now">
+    <div class="lt-tile"><span class="lt-label">Steps done</span><b class="lt-big dash-skeleton"><span data-draw="done" data-source="status" data-field="done" data-row="0">—</span> of <span data-draw="total" data-source="status" data-field="total" data-row="0">—</span></b></div>
+    <div class="lt-tile"><span class="lt-label">Pod</span><b class="lt-mid dash-skeleton" data-draw="pod" data-source="status" data-field="pod" data-row="0">—</b></div>
+    <div class="lt-tile"><span class="lt-label">Running now</span><b class="lt-mid dash-skeleton" data-draw="job" data-source="status" data-field="job" data-row="0">—</b></div>
+    <div class="lt-tile"><span class="lt-label">GPU hours so far</span><b class="lt-big dash-skeleton" data-draw="hours" data-source="status" data-field="gpu_hours" data-row="0">—</b></div>
+  </div>
+  <p class="lt-note">Last updated <span data-draw="updated" data-source="status" data-field="updated" data-row="0">—</span>. The page shows what was last sent to it; it does not watch the pod itself.</p>
+
+  <section class="lt-section" id="plan">
+    <h2 class="lt-h2">The plan, step by step</h2>
+    <p class="lt-note">Each step answers one question. A step that fails holds up the ones after it.</p>
+    <div class="lt-steps dash-skeleton" data-draw="steps" data-source="steps"></div>
+  </section>
+
+  <section class="lt-section" id="results">
+    <h2 class="lt-h2">Results by run</h2>
+    <div class="lt-controls">
+      <div class="lt-control"><label class="lt-label" for="lt-run">Run</label><select class="dash-select" id="lt-run" data-draw="runpick" aria-label="Run" data-source="runs"></select></div>
+      <div class="lt-control"><label class="lt-label" for="lt-test">Test</label><select class="dash-select" id="lt-test" data-draw="testpick" aria-label="Test" data-source="results"></select></div>
+    </div>
+    <p class="lt-note" data-draw="runnote" data-source="runs" data-field="note">—</p>
+    <div class="lt-chart dash-skeleton" id="chart" data-draw="chart" data-source="results"></div>
+    <p class="lt-note">Lower is better on every test. A dot is the mean, in <span data-draw="unit" data-source="results" data-field="unit">—</span>. A bar, where a run has several seeds, is one standard deviation either side.</p>
+    <div class="lt-tablewrap">
+      <table class="lt-table" id="table" data-source="results" data-row-key="key">
+        <thead><tr><th class="lt-th" data-field="learner_label">Learner</th><th class="lt-th" data-field="group">Kind</th><th class="lt-th lt-num-cell" data-field="mean">Mean</th><th class="lt-th lt-num-cell" data-field="std">SD</th></tr></thead>
+        <tbody data-draw="rows"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="lt-section" id="pixels">
+    <h2 class="lt-h2">Watching track</h2>
+    <p class="lt-note">A watcher sees clips of a bouncing ball in matched pairs, one possible and one impossible. The share is how often the impossible clip surprised it more. 50 is chance. Below 50 means it expects the opposite. Where a run has several seeds, the share is their mean and SD is the spread between them.</p>
+    <div class="lt-tablewrap">
+      <table class="lt-table" id="pixel-table" data-source="pixels" data-row-key="key">
+        <thead><tr><th class="lt-th" data-field="event">What happens</th><th class="lt-th" data-field="watcher">Watcher</th><th class="lt-th lt-num-cell" data-field="share">Share (%)</th><th class="lt-th lt-num-cell" data-field="share_sd">SD</th></tr></thead>
+        <tbody data-draw="pxrows"></tbody>
+      </table>
+    </div>
+    <p class="lt-note">From: <span data-draw="pxnote" data-source="pixels" data-field="run" data-row="0">—</span>.</p>
+  </section>
+
+  <details class="lt-details" id="words">
+    <summary>What the words mean</summary>
+    <p class="lt-details-body"><b>Error</b> is the gap between the acceleration a learner predicted and the one that happened. <b>Adapt</b> switches between worlds from the training family. <b>Remember</b> returns to worlds seen earlier in the same flight. <b>Extrapolate</b> moves to a kind of world never trained on. <b>Drive</b> lets the learner steer the craft; a craft more than 3 m from its waypoint counts as lost. <b>Transfer</b> repeats the tests in a stand-in for reality. <b>Frozen models</b> adapt only inside their context window. <b>Fast weights</b> rewrite part of themselves at run time. A <b>plumbing run</b> shows the code runs and learns; it is too small to be a result.</p>
+  </details>
+</div>
+
+<script>
+(function () {
+  var sel = { run: null, test: null };
+  var ORDER = ['Reference', 'Frozen model', 'Fast weights', 'Fine-tuned at run time', 'Control'];
+  var CHIP = { 'Done': 'done', 'Running': 'running', 'Failed': 'failed', 'Not ready': 'notready' };
+  var when = d3.timeFormat('%b %-d, %-I:%M %p');
+
+  function colorOf(group) { var i = Math.max(0, ORDER.indexOf(group)); return dash.colors[i % dash.colors.length]; }
+  function num(row) { return row.unit && row.unit.charAt(0) === '%' ? String(Math.round(row.mean)) : row.mean.toFixed(2); }
+  function sd(row) { return row.std == null ? '' : (row.unit && row.unit.charAt(0) === '%' ? String(Math.round(row.std)) : row.std.toFixed(2)); }
+  function make(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+  function mark(e, source, field, where) { e.setAttribute('data-source', source); e.setAttribute('data-field', field); if (where) e.setAttribute('data-where', where); return e; }
+  function settle(el) { var box = el.closest('.dash-skeleton'); if (box) box.classList.remove('dash-skeleton'); }
+
+  function one(name, field, show) {
+    dash.draw(name, function (el) {
+      var d = dash.data('status');
+      if (d.status === 'loading') return;
+      settle(el);
+      el.textContent = d.status === 'ok' && d.data.length && d.data[0][field] != null ? (show ? show(d.data[0][field]) : String(d.data[0][field])) : '—';
+    });
+  }
+  one('headline', 'headline');
+  one('done', 'done');
+  one('total', 'total');
+  one('pod', 'pod');
+  one('job', 'job');
+  one('hours', 'gpu_hours', function (v) { return (+v).toFixed(1); });
+  one('updated', 'updated', function (v) { var t = new Date(v); return isNaN(t) ? '—' : when(t); });
+
+  dash.draw('steps', function (el) {
+    var d = dash.data('steps');
+    if (d.status === 'loading') return;
+    settle(el);
+    if (d.status !== 'ok') { el.textContent = d.status === 'error' ? 'The list of steps failed to load.' : '—'; return; }
+    var rows = d.data.slice().sort(function (a, b) { return a.step - b.step; });
+    el.replaceChildren.apply(el, rows.map(function (r) {
+      var where = 'id=' + encodeURIComponent(r.id);
+      var card = make('div', 'lt-step'); card.id = 'step-' + r.id;
+      var head = make('div', 'lt-step-head');
+      head.appendChild(mark(make('span', 'lt-num', String(r.step)), 'steps', 'step', where));
+      head.appendChild(mark(make('span', 'lt-step-title', r.title), 'steps', 'title', where));
+      head.appendChild(mark(make('span', 'lt-chip lt-chip-' + (CHIP[r.status] || 'idle'), r.status), 'steps', 'status', where));
+      card.appendChild(head);
+      card.appendChild(mark(make('p', 'lt-q', r.question), 'steps', 'question', where));
+      if (r.progress != null && r.status === 'Running') {
+        var p = make('div', 'lt-progress'), bar = make('div', 'lt-bar'), fill = make('div', 'lt-bar-fill');
+        fill.style.width = Math.max(0, Math.min(100, +r.progress)) + '%'; bar.appendChild(fill); p.appendChild(bar);
+        p.appendChild(mark(make('span', null, String(Math.round(+r.progress))), 'steps', 'progress', where)); p.appendChild(make('span', null, '%'));
+        card.appendChild(p);
+      }
+      if (r.verdict) card.appendChild(mark(make('p', 'lt-verdict', r.verdict), 'steps', 'verdict', where));
+      if (r.note) card.appendChild(mark(make('p', 'lt-step-note', r.note), 'steps', 'note', where));
+      var more = make('details', 'lt-more'); more.appendChild(make('summary', null, 'What it reads, and what would stop it'));
+      var reads = make('p', 'lt-more-body'); reads.appendChild(make('b', null, 'Reads: ')); reads.appendChild(mark(make('span', null, r.reads), 'steps', 'reads', where));
+      var kills = make('p', 'lt-more-body'); kills.appendChild(make('b', null, 'Stops it: ')); kills.appendChild(mark(make('span', null, r.kills), 'steps', 'kills', where));
+      more.appendChild(reads); more.appendChild(kills); card.appendChild(more);
+      return card;
+    }));
+  });
+
+  function runs() { var d = dash.data('runs'); return d.status === 'ok' ? d.data.slice().sort(function (a, b) { return a.order - b.order; }) : []; }
+  function testsOf(run) {
+    var d = dash.data('results'), seen = {}, out = [];
+    if (d.status !== 'ok') return out;
+    d.data.filter(function (r) { return r.run === run; }).sort(function (a, b) { return a.test_order - b.test_order; })
+      .forEach(function (r) { if (!seen[r.test]) { seen[r.test] = 1; out.push(r.test); } });
+    return out;
+  }
+  function choose() {
+    var rs = runs();
+    if (!rs.length) return;
+    if (!rs.some(function (r) { return r.run === sel.run; })) {
+      var gpu = rs.filter(function (r) { return r.kind === 'GPU result'; });
+      sel.run = (gpu.length ? gpu[gpu.length - 1] : rs[0]).run;
+    }
+    var tests = testsOf(sel.run);
+    if (tests.indexOf(sel.test) < 0) sel.test = tests.indexOf('Adapt: settled') >= 0 ? 'Adapt: settled' : (tests[0] || null);
+  }
+  function current() {
+    choose();
+    var d = dash.data('results');
+    if (d.status !== 'ok') return [];
+    return d.data.filter(function (r) { return r.run === sel.run && r.test === sel.test; }).sort(function (a, b) { return a.mean - b.mean; });
+  }
+  function redraw() { ['testpick', 'runnote', 'unit', 'chart', 'rows'].forEach(function (n) { dash.draw(n); }); }
+
+  dash.draw('runpick', function (el) {
+    choose();
+    el.replaceChildren.apply(el, runs().map(function (r) { return new Option(r.label, r.run); }));
+    if (sel.run) el.value = sel.run;
+    el.onchange = function () { sel.run = el.value; sel.test = null; redraw(); };
+  });
+  dash.draw('testpick', function (el) {
+    choose();
+    el.replaceChildren.apply(el, testsOf(sel.run).map(function (t) { return new Option(t, t); }));
+    if (sel.test) el.value = sel.test;
+    el.onchange = function () { sel.test = el.value; redraw(); };
+  });
+  dash.draw('runnote', function (el) {
+    choose();
+    var r = runs().filter(function (x) { return x.run === sel.run; })[0];
+    el.textContent = r ? r.note : '—';
+    if (r) el.setAttribute('data-where', 'run=' + encodeURIComponent(r.run)); else el.removeAttribute('data-where');
+  });
+  dash.draw('unit', function (el) {
+    var rows = current();
+    el.textContent = rows.length ? rows[0].unit : '—';
+    if (rows.length) el.setAttribute('data-where', 'key=' + rows[0].key); else el.removeAttribute('data-where');
+  });
+
+  dash.draw('chart', function (el) {
+    var d = dash.data('results');
+    if (d.status === 'loading' || dash.data('runs').status === 'loading') return;
+    settle(el);
+    el.replaceChildren();
+    if (d.status !== 'ok') { el.textContent = d.status === 'error' ? 'These results failed to load.' : '—'; return; }
+    var rows = current();
+    if (!rows.length) { el.textContent = 'No results for this run and test yet.'; return; }
+
+    var groups = ORDER.filter(function (g) { return rows.some(function (r) { return r.group === g; }); });
+    var legend = make('div', 'lt-legend');
+    groups.forEach(function (g) { var k = make('span', 'lt-key'), s = make('span', 'lt-swatch'); s.style.background = colorOf(g); k.appendChild(s); k.appendChild(make('span', null, g)); legend.appendChild(k); });
+    el.appendChild(legend);
+
+    var W = Math.max(260, el.clientWidth || 360), rowH = 38, top = 6, bottom = 24, H = top + rows.length * rowH + bottom;
+    var hi = d3.max(rows, function (r) { return r.mean + (r.std || 0); }) || 1;
+    var x = d3.scaleLinear().domain([0, hi]).nice(4).range([8, W - 12]);
+    var label = sel.test + ', ' + rows.length + ' learners, lower is better. Best: ' + rows[0].learner_label + ' at ' + num(rows[0]) + ' ' + rows[0].unit + '.';
+    var svg = d3.select(el).append('svg').attr('width', W).attr('height', H).attr('role', 'img').attr('aria-label', label).style('display', 'block');
+    var ticks = x.ticks(Math.max(2, Math.floor(W / 110)));
+    svg.append('g').selectAll('line').data(ticks).join('line').attr('x1', x).attr('x2', x).attr('y1', top).attr('y2', H - bottom + 4).style('stroke', 'var(--cds-chart-grid)');
+    svg.append('g').selectAll('text').data(ticks).join('text').attr('class', 'lt-tick').attr('x', x).attr('y', H - 6)
+      .attr('text-anchor', function (t, i) { return i === 0 ? 'start' : (i === ticks.length - 1 ? 'end' : 'middle'); })
+      .text(function (t) { return rows[0].unit.charAt(0) === '%' ? d3.format('d')(t) : d3.format('~g')(t); });
+
+    var tip = make('div', 'lt-tip'); tip.hidden = true; el.appendChild(tip);
+    function show(r, i) {
+      tip.replaceChildren(make('div', null, r.learner_label), make('div', 'lt-tip-sub', r.group), make('div', null, num(r) + (r.std == null ? '' : ' ± ' + sd(r)) + ' ' + r.unit));
+      tip.hidden = false;
+      var y = legend.offsetHeight + top + i * rowH + rowH;
+      tip.style.top = Math.min(y, el.clientHeight - tip.offsetHeight - 4) + 'px';
+      tip.style.left = Math.max(4, Math.min(W - tip.offsetWidth - 4, x(r.mean) - tip.offsetWidth / 2)) + 'px';
+    }
+    var g = svg.append('g').selectAll('g').data(rows).join('g').attr('transform', function (r, i) { return 'translate(0,' + (top + i * rowH) + ')'; });
+    g.append('text').attr('class', 'lt-rowval').attr('x', W - 12).attr('y', 14).attr('text-anchor', 'end').text(function (r) { return num(r) + (r.std == null ? '' : ' ± ' + sd(r)); });
+    g.append('text').attr('class', 'lt-rowlabel').attr('x', 8).attr('y', 14).text(function (r) { return r.learner_label; })
+      .each(function () { var room = W - 110, t = this.textContent; while (t.length > 8 && this.getComputedTextLength() > room) { t = t.slice(0, -2); this.textContent = t + '…'; } });
+    g.append('line').attr('x1', x(0)).attr('x2', W - 12).attr('y1', 26).attr('y2', 26).style('stroke', 'var(--cds-chart-axis)');
+    g.filter(function (r) { return r.std != null && r.std > 0; }).append('line').attr('x1', function (r) { return x(Math.max(0, r.mean - r.std)); }).attr('x2', function (r) { return x(r.mean + r.std); })
+      .attr('y1', 26).attr('y2', 26).style('stroke', function (r) { return colorOf(r.group); }).style('stroke-width', 2);
+    g.append('circle').attr('cx', function (r) { return x(r.mean); }).attr('cy', 26).attr('r', 5).style('fill', function (r) { return colorOf(r.group); }).style('stroke', 'var(--color-bg)').style('stroke-width', 2);
+    g.append('rect').attr('x', 0).attr('y', 0).attr('width', W).attr('height', rowH).style('fill', 'transparent')
+      .on('pointerenter', function (ev, r) { show(r, rows.indexOf(r)); })
+      .on('pointerleave', function () { tip.hidden = true; })
+      .on('click', function (ev, r) { if (tip.hidden) show(r, rows.indexOf(r)); else tip.hidden = true; });
+  });
+
+  dash.draw('rows', function (tb) {
+    tb.replaceChildren.apply(tb, current().map(function (r) {
+      var tr = make('tr'); tr.setAttribute('data-key', r.key);
+      tr.appendChild(make('td', 'lt-td', r.learner_label)); tr.appendChild(make('td', 'lt-td', r.group));
+      tr.appendChild(make('td', 'lt-td lt-num-cell', num(r))); tr.appendChild(make('td', 'lt-td lt-num-cell', sd(r)));
+      return tr;
+    }));
+  });
+
+  dash.draw('pxrows', function (tb) {
+    var d = dash.data('pixels');
+    var rows = d.status === 'ok' ? d.data.slice().sort(function (a, b) { return a.order - b.order || (a.watcher < b.watcher ? -1 : 1); }) : [];
+    tb.replaceChildren.apply(tb, rows.map(function (r) {
+      var tr = make('tr'); tr.setAttribute('data-key', r.key);
+      tr.appendChild(make('td', 'lt-td', r.event)); tr.appendChild(make('td', 'lt-td', r.watcher)); tr.appendChild(make('td', 'lt-td lt-num-cell', String(r.share))); tr.appendChild(make('td', 'lt-td lt-num-cell', r.share_sd == null ? '' : String(r.share_sd)));
+      return tr;
+    }));
+  });
+  dash.draw('pxnote', function (el) { var d = dash.data('pixels'); el.textContent = d.status === 'ok' && d.data.length ? d.data[0].run : '—'; });
+})();
+</script>
