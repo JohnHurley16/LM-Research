@@ -61,6 +61,9 @@
   .lt-seed .lt-progress { grid-column: 1 / -1; }
   .lt-seed-name { font-weight: var(--cds-font-weight-medium); }
   .lt-seed-what { color: var(--color-fg-muted); overflow-wrap: anywhere; }
+  .lt-scores { margin-top: var(--cds-gap-xs); }
+  .lt-scores[hidden] { display: none; }
+  .lt-scores .lt-num-cell { padding-left: 12px; }
   .lt-button { font: inherit; font-size: var(--cds-font-size-caption); color: var(--color-fg); background: var(--color-panel); border: 1px solid var(--color-border-line); border-radius: 999px; padding: 2px 10px; cursor: pointer; }
 </style>
 
@@ -82,9 +85,9 @@
     <div class="lt-pods dash-skeleton" data-draw="pods" data-source="pods"></div>
     <div class="lt-liverun" hidden>
       <div data-draw="livehead" data-source="live"></div>
-      <div class="lt-job" data-job="rung0-full" id="live-step2" hidden><h3 class="lt-h3">Step 2: the main result, five seeds</h3><div class="lt-seeds" data-draw="liveseeds" data-source="live"></div></div>
-      <div class="lt-job" data-job="rung0-wide" id="live-step3" hidden><h3 class="lt-h3">Step 3: the wider training family, three seeds</h3><div class="lt-seeds" data-draw="liveseeds" data-source="live"></div></div>
-      <div class="lt-job" data-job="rung0-pieces-full" id="live-step4" hidden><h3 class="lt-h3">Step 4: the pieces, three seeds</h3><div class="lt-seeds" data-draw="liveseeds" data-source="live"></div></div>
+      <div class="lt-job" data-job="rung0-full" id="live-step2" hidden><h3 class="lt-h3">Step 2: the main result, five seeds</h3><div class="lt-seeds" data-draw="liveseeds" data-source="live"></div><div class="lt-scores" hidden><p class="lt-note">Scores so far. Each learner is tested as soon as it has finished training in every seed: <span data-draw="scoreinfo" data-source="live"></span> Errors are in m/s², lower is better. Sleep comes with the final results.</p><div class="lt-tablewrap"><table class="lt-table" data-source="live" data-row-key="key"><thead><tr><th class="lt-th" data-field="label">Learner</th><th class="lt-th lt-num-cell" data-field="adapt">Adapt, settled</th><th class="lt-th lt-num-cell" data-field="revisit">Revisit</th><th class="lt-th lt-num-cell" data-field="wind">Crosswind</th><th class="lt-th lt-num-cell" data-field="tether">Tether</th><th class="lt-th lt-num-cell" data-field="thick">Thick water</th><th class="lt-th lt-num-cell" data-field="lost">Lost (%)</th></tr></thead><tbody data-draw="scores"></tbody></table></div></div></div>
+      <div class="lt-job" data-job="rung0-wide" id="live-step3" hidden><h3 class="lt-h3">Step 3: the wider training family, three seeds</h3><div class="lt-seeds" data-draw="liveseeds" data-source="live"></div><div class="lt-scores" hidden><p class="lt-note">Scores so far. Each learner is tested as soon as it has finished training in every seed: <span data-draw="scoreinfo" data-source="live"></span> Errors are in m/s², lower is better. Sleep comes with the final results.</p><div class="lt-tablewrap"><table class="lt-table" data-source="live" data-row-key="key"><thead><tr><th class="lt-th" data-field="label">Learner</th><th class="lt-th lt-num-cell" data-field="adapt">Adapt, settled</th><th class="lt-th lt-num-cell" data-field="revisit">Revisit</th><th class="lt-th lt-num-cell" data-field="wind">Crosswind</th><th class="lt-th lt-num-cell" data-field="tether">Tether</th><th class="lt-th lt-num-cell" data-field="thick">Thick water</th><th class="lt-th lt-num-cell" data-field="lost">Lost (%)</th></tr></thead><tbody data-draw="scores"></tbody></table></div></div></div>
+      <div class="lt-job" data-job="rung0-pieces-full" id="live-step4" hidden><h3 class="lt-h3">Step 4: the pieces, three seeds</h3><div class="lt-seeds" data-draw="liveseeds" data-source="live"></div><div class="lt-scores" hidden><p class="lt-note">Scores so far. Each learner is tested as soon as it has finished training in every seed: <span data-draw="scoreinfo" data-source="live"></span> Errors are in m/s², lower is better. Sleep comes with the final results.</p><div class="lt-tablewrap"><table class="lt-table" data-source="live" data-row-key="key"><thead><tr><th class="lt-th" data-field="label">Learner</th><th class="lt-th lt-num-cell" data-field="adapt">Adapt, settled</th><th class="lt-th lt-num-cell" data-field="revisit">Revisit</th><th class="lt-th lt-num-cell" data-field="wind">Crosswind</th><th class="lt-th lt-num-cell" data-field="tether">Tether</th><th class="lt-th lt-num-cell" data-field="thick">Thick water</th><th class="lt-th lt-num-cell" data-field="lost">Lost (%)</th></tr></thead><tbody data-draw="scores"></tbody></table></div></div></div>
     </div>
   </section>
 
@@ -336,6 +339,7 @@
     document.querySelectorAll('.lt-job').forEach(function (b) {
       var job = b.getAttribute('data-job');
       b.hidden = !rows.some(function (r) { return r.job === job; });
+      b.querySelectorAll('.lt-scores').forEach(function (t) { t.hidden = !rows.some(function (r) { return r.kind === 'score' && r.job === job; }); });
     });
   });
   function meter(pct, where) {
@@ -390,6 +394,27 @@
       row.appendChild(meter(r.progress, where));
       return row;
     }));
+  });
+  dash.draw('scores', function (tb) {
+    var box = tb.closest('.lt-job'), job = box ? box.getAttribute('data-job') : '', d = dash.data('live');
+    var rows = d.status === 'ok' ? d.data.filter(function (r) { return r.kind === 'score' && r.job === job; }).sort(function (a, b) { return a.order - b.order; }) : [];
+    var cell = function (v, digits) { return make('td', 'lt-td lt-num-cell', v == null ? '' : (+v).toFixed(digits)); };
+    tb.replaceChildren.apply(tb, rows.map(function (r) {
+      var tr = make('tr'); tr.setAttribute('data-key', r.key);
+      tr.appendChild(make('td', 'lt-td', r.label));
+      tr.appendChild(cell(r.adapt, 2)); tr.appendChild(cell(r.revisit, 2)); tr.appendChild(cell(r.wind, 2)); tr.appendChild(cell(r.tether, 2)); tr.appendChild(cell(r.thick, 2)); tr.appendChild(cell(r.lost, 0));
+      return tr;
+    }));
+  });
+  dash.draw('scoreinfo', function (el) {
+    var box = el.closest('.lt-job'), job = box ? box.getAttribute('data-job') : '', d = dash.data('live');
+    var r = d.status === 'ok' ? d.data.filter(function (x) { return x.kind === 'scoreinfo' && x.job === job; })[0] : null;
+    el.replaceChildren();
+    if (!r) return;
+    var where = 'key=' + r.key;
+    el.appendChild(mark(make('span', null, String(r.count)), 'live', 'count', where)); words(el, ' learners over ');
+    el.appendChild(mark(make('span', null, String(r.seeds)), 'live', 'seeds', where)); words(el, ' seeds, as of ');
+    el.appendChild(mark(make('span', null, when(new Date(r.updated))), 'live', 'updated', where)); words(el, '.');
   });
   function refreshLive() { dash.refresh('pods'); if (livePod) dash.refresh('live'); }
   dash.draw('livetick', { mount: function () { return setInterval(refreshLive, 60000); }, update: function () {}, unmount: function (el, timer) { clearInterval(timer); } });
