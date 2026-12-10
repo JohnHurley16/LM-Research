@@ -1,8 +1,8 @@
 {
-  "headline": "All three rung-0 steps are finished, and the final tables are below. Step 2: the idea survives its kill rule but is not confirmed. RLS fast weights beat all three frozen models on crosswind and tether (0.21 against 0.65 at best), and lose on thick water and on revisits. Step 3: those two wins are about coverage, not architecture. What does hold up: after a night of sleep, RLS is the best learner on tether and thick water. The Hebbian rule is not good enough, and the looped core is the best learner overall. The pod stopped itself at 8:00 AM; the whole run cost $15.76.",
-  "pod": "RTX 5090 on RunPod, moved to a free machine at 2:33 PM and running. It stops itself when the results are in, and at 4:06 PM at the latest.",
-  "job": "Since 2:35 PM: the full-size test of the combined learners (a frozen model working together with RLS), on the models trained last night. Nothing is trained, so it should take about 45 minutes; $2.16 at most. Progress is in the live section below.",
-  "gpu_hours": 12.2,
+  "headline": "The latest test: the looped core and RLS side by side, with whichever has been more accurate lately doing the talking, make one learner with the looped core's scores at home (0.12 settled, 0.68 on a revisit) and RLS's on the two unseen forces (0.21 on crosswind and on tether, where the core alone has 0.82 and 0.69). It gives up 1% in the first second after a change. The pair picks between its members and does not add to them, and Step 3 still holds: a frozen model trained on the wider family needs no such help. From the three rung-0 steps: RLS fast weights survive their kill rule but are not confirmed, the Hebbian rule is not good enough, the looped core is the best single learner, and after a night of sleep RLS is the best on tether and thick water. Rung 0 has cost $16.64 so far.",
+  "pod": "None running. Two stopped RTX 5090 pods hold the trained models: the first one, and the copy RunPod made at 2:33 PM when the first could not get its GPU back.",
+  "job": "Nothing is running. The test of the combined learners ran from 2:35 to 3:04 PM on the moved pod and cost $0.88.",
+  "gpu_hours": 12.8,
   "steps": {
     "7-rung2-full": {
       "status": "Not ready",
@@ -34,7 +34,7 @@
       "started": "2026-12-10T01:39:43+00:00",
       "finished": "2026-12-10T12:05:51+00:00",
       "verdict": "Not killed, and not confirmed. RLS fast weights beat all three frozen models on two of the three unseen kinds: crosswind 0.21 against 0.75 at best, tether 0.21 against 0.65. That clears the kill rule. The rest of claim 1 is lost: thick water 0.50 against 0.38, and a revisit 0.87 with the memory bank against 0.80 for the GRU and the transformer and 0.67 for the looped core. Step 3 then shows that the two wins come from what the frozen models were trained on. Claim 2 fails at this size: the Hebbian and diagonal rules have about 2.5 times the error of RLS (0.58 and 0.55 settled, against 0.23). The slow tier does matter: trained RLS beats its untrained twin on every test (0.23 against 0.35 settled, 1.12 against 1.75 on a revisit), though the twin alone also wins crosswind and tether (0.24). After a night of sleep RLS is the best learner on tether and thick water (0.22 and 0.27, against 0.23 and 0.30 for the looped core). The best learner overall is the looped core: 0.12 settled and 0.67 on a revisit.",
-      "note": "Five seeds side by side on an RTX 5090, 20,000 training steps each; started 8:39 PM, finished 7:06 AM. The tests check out: truth scores 0.00, the MLP is bad everywhere (2.8 to 4.7), and the Kalman filter's bank saves 0.18 on a revisit. The bank saves RLS more than that, 0.26, but RLS starts from 1.12. All learned models fly the craft equally well (median miss 0.07 m, under 1% lost; the model-free pilot misses by 1.55 m and loses 5%). Choosing its own pokes helps RLS by a tenth (0.39 against 0.44 settled). Sleep costs the frozen models 0.05 to 0.07 on the training family and RLS 0.02. Two cheaper machines were tried first: one had a broken GPU, the other was about twice as slow."
+      "note": "Five seeds side by side on an RTX 5090, 20,000 training steps each; started 8:39 PM, finished 7:06 AM. The tests check out: truth scores 0.00, the MLP is bad everywhere (2.8 to 4.7), and the Kalman filter's bank saves 0.18 on a revisit. The bank saves RLS more than that, 0.26, but RLS starts from 1.12. All learned models fly the craft equally well (median miss 0.07 m, under 1% lost; the model-free pilot misses by 1.55 m and loses 5%). Choosing its own pokes helps RLS by a tenth (0.39 against 0.44 settled). Sleep costs the frozen models 0.05 to 0.07 on the training family and RLS 0.02. Two cheaper machines were tried first: one had a broken GPU, the other was about twice as slow. A follow-up on the same models (the run \"Combined learners on Step 2's models\"): with the looped core and RLS side by side and the one more accurate lately doing the talking, one learner has 0.12 settled, 0.68 on a revisit, and 0.21 on crosswind and on tether. It picks between its members and adds nothing of its own."
     },
     "3-rung0-wide": {
       "status": "Done",
@@ -88,6 +88,28 @@
       "when": "2026-12-10",
       "rows": "results/rung0-full-rows.txt",
       "note": "The full preset on an RTX 5090, five seeds: every learner trained for 20,000 steps on the narrow family, then tested. Mean and spread over the seeds."
+    },
+    {
+      "run": "gpu-rung0-teams-wide",
+      "label": "Combined learners on Step 3's models, three seeds (GPU)",
+      "kind": "GPU result",
+      "rung": 0,
+      "seeds": 3,
+      "trained": "Step 3's models, nothing more trained",
+      "when": "2026-12-10",
+      "rows": "results/rung0-teams-wide-rows.txt",
+      "note": "The looped core and the GRU of Step 3 (the wider training family), each working with the RLS fast weights trained beside them, in two ways. \"X or RLS\": the two run side by side and the one with the smaller error over the last 20 ticks does the talking. \"X + fast correction\": an RLS readout learns the frozen model's error and is used when that has helped lately. Nothing was trained: the models are those of Step 3 (the wider training family), and the members' own rows match that run to the last digit. Three seeds on an RTX 5090."
+    },
+    {
+      "run": "gpu-rung0-teams",
+      "label": "Combined learners on Step 2's models, five seeds (GPU)",
+      "kind": "GPU result",
+      "rung": 0,
+      "seeds": 5,
+      "trained": "Step 2's models, nothing more trained",
+      "when": "2026-12-10",
+      "rows": "results/rung0-teams-rows.txt",
+      "note": "The looped core and the GRU of Step 2, each working with the RLS fast weights trained beside them, in two ways. \"X or RLS\": the two run side by side and the one with the smaller error over the last 20 ticks does the talking. \"X + fast correction\": an RLS readout learns the frozen model's error and is used when that has helped lately. Nothing was trained: the models are those of Step 2, and the members' own rows match that run to the last digit. Five seeds on an RTX 5090."
     },
     {
       "run": "cpu-rung0-quick",
