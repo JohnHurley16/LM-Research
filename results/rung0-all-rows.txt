@@ -1,0 +1,54 @@
+# Adapt: first second after a switch|error
+truth 0 0
+kalman 0.9249537 0.01122
+kalman+bank 0.9260134 0.011653
+looped-3 0.6319807 0.0043689
+looped-3+rls 0.6334728 0.004352
+# Adapt: settled|error
+truth 0 0
+kalman 0.09630028 0.0023341
+kalman+bank 0.09622694 0.0022035
+looped-3 0.1639879 0.0020255
+looped-3+rls 0.1644626 0.002003
+# Remember: revisit, first second|error
+truth 0 0
+kalman 1.09466 0.0083661
+kalman+bank 0.9121352 0.0030662
+looped-3 0.7348627 0.0040023
+looped-3+rls 0.7409998 0.0036788
+# Extrapolate: crosswind|error
+truth 0 0
+kalman 0.09185435 0.001961
+kalman+bank 0.09169048 0.0016969
+looped-3 0.191207 0.0035364
+looped-3+rls 0.1916469 0.0034814
+# Extrapolate: tether|error
+truth 0 0
+kalman 0.4862328 0.0020678
+kalman+bank 0.4862481 0.0013598
+looped-3 0.2482181 0.0048067
+looped-3+rls 0.2407592 0.0040453
+# Extrapolate: thick water|error
+truth 0 0
+kalman 0.5170725 0.0033993
+kalman+bank 0.516997 0.0031958
+looped-3 0.3188735 0.0012869
+looped-3+rls 0.3222077 0.0012997
+# Poke: settled, random pokes|error
+kalman 0.1133969 0.001214
+# Poke: settled, curious pokes|error
+kalman 0.1055342 0.0035152
+# Drive: craft lost|% of craft
+truth 0.007421875 0.0013134
+kalman 0.009594727 0.0013995
+kalman+bank 0.00949707 0.0014139
+looped-3 0.007275391 0.0012025
+looped-3+rls 0.007275391 0.0012025
+pid 0.05412598 0.0015394
+# Drive: median miss|m
+truth 0.06718635 0.00089504
+kalman 0.06813377 0.00090059
+kalman+bank 0.06812068 0.00091573
+looped-3 0.07164962 0.001013
+looped-3+rls 0.07176614 0.0010037
+pid 1.554265 0.0070061

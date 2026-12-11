@@ -84,8 +84,8 @@ def tests_of(metrics, unit):
         yield f"Transfer to {REALITY.get(kind, kind)}: craft lost", "% of craft", pick(table, "drive_lost")
 
 
-def week_tests(path, picks, unit, labels):
-    """Tests out of a week's rows (pod/export_week.py): at home and in each kind, the learners picked, each on its morning."""
+def week_rows(path):
+    """{(way of sleeping, morning, who): {asked: (mean, sd)}} and the kinds, from the settled block of a week's rows (pod/export_week.py)."""
     block, rows, kinds = None, {}, []
     for line in open(os.path.join(ROOT, path)):
         p = line.split()
@@ -97,10 +97,20 @@ def week_tests(path, picks, unit, labels):
             tag = (p[0], 0, p[1]) if p[0] == "start" else (p[0], int(p[1]), p[2])
             v = [float(x) for x in p[(2 if p[0] == "start" else 3):]]
             rows[tag] = dict(zip(["home1", "home"] + kinds, zip(v[0::2], v[1::2])))
+    return rows, kinds
+
+
+def week_tests(path, picks, unit, labels):
+    """Tests out of weeks' rows: at home and in each kind, the learners picked, each on its morning.
+
+    A pick is [id, label, way of sleeping, morning, who], with a sixth entry where it is read from another rows file than the run's own."""
+    files = {f: week_rows(f) for f in {path} | {p[5] for p in picks if len(p) > 5}}
+    kinds = files[path][1]
     for col, name in WEEK_ASKS + [(k, FAMILY.get(k, k).lower()) for k in kinds]:
         table = {}
-        for ident, label, arm, morning, who in picks:
+        for ident, label, arm, morning, who, *where in picks:
             labels[ident] = label
+            rows = files[where[0] if where else path][0]
             if (arm, morning, who) in rows:
                 table[ident] = list(rows[(arm, morning, who)][col])
         yield f"Week: {name}", unit, table
@@ -129,7 +139,7 @@ def build(out):
         runs.append({k: run[k] for k in ("run", "label", "kind", "rung", "seeds", "trained", "when", "note")} | {"order": n})
         unit = "m/s²" if run["rung"] == 0 else "scaled m/s²"
         if run.get("week"):          # a week of days and nights: the rows pod/export_week.py wrote, and who to show on which morning
-            inputs.append(run["week"])
+            inputs += [run["week"]] + sorted({p[5] for p in run["picks"] if len(p) > 5})
             tests = list(week_tests(run["week"], run["picks"], unit, labels))
         elif run.get("rows"):        # read out of a pod: a "# test|unit" line, then "learner mean [std]" lines (pod/export_rows.py)
             inputs.append(run["rows"])

@@ -1,8 +1,8 @@
 {
-  "headline": "The latest test, a week of days and nights (Step 10): a new kind of world every day and sleep every night does not add up yet. Each night teaches the looped core its kind, and with home and earlier days rehearsed the core ends the week better on all six kinds, but it pays with home (0.121 to 0.248 settled) and ends behind RLS there (0.233), which is the plan's kill rule, met by 6%. A week of sleep with nothing new costs nothing, so the loss is the price of the new kinds. Before that: the looped core and RLS side by side make one learner with the core's scores at home and RLS's on unseen forces, and a frozen model trained on a wider family needs no such help (Step 3). Rung 0 has cost $18.97 so far.",
-  "pod": "One running: the RTX 5090 pod ladder-rung0-migration, $1.39 an hour, started at 12:03 AM on December 11. It stops itself when Step 11 is in, and at 2:31 AM at the latest.",
-  "job": "Step 11: the longer sleep finished at 1:20 AM; the cores being trained on everything are at step 13,000 of 20,000 and should be in about 2:00 AM, at about $2.80 in all. The pod stops itself at 2:31 AM at the latest. The longer sleep, five seeds: six nights with nothing new take the core at home from 0.248 back to 0.169 settled, ahead of RLS (0.233) again, most of it in the first of those nights (0.183). It beats RLS on four of the six kinds again. It does not reach the marks set for a result: home is 40% above the 0.121 it started the week with, and four kinds are short of theirs.",
-  "gpu_hours": 14.5,
+  "headline": "The latest test, Step 11: sleep was not the fault in Step 10. A core that slept through a week of six new kinds of world and then rested six nights ends within 7% of a core trained on everything from the start (0.169 against 0.164 settled at home), ahead of RLS at home again and better than RLS on four of the six kinds. What is left is the price of knowing six more kinds: a third at home against the specialist's 0.121, whether they are learned at once or night by night. Step 10 had failed its rule because the week was still settling. Before that: the looped core and RLS side by side make one learner with the core's scores at home and RLS's on unseen forces. Rung 0 has cost $21.56 so far.",
+  "pod": "None running. The stopped RTX 5090 pod ladder-rung0-migration holds the trained models. It stopped itself at 1:55 AM on December 11, when Step 11 had been read out.",
+  "job": "Nothing is running. Step 11 ran from 12:03 to 1:55 AM on December 11 and cost $2.59.",
+  "gpu_hours": 16.4,
   "steps": {
     "7-rung2-full": {
       "status": "Not ready",
@@ -62,9 +62,11 @@
       "note": "Five seeds side by side on the RTX 5090, 9:47 to 11:28 PM on December 10, 100 minutes, $2.33. Four weeks from the same start. The control: a week of the same nights with nothing new leaves home at 0.104 settled, better than the 0.121 it started with, so sleeping itself costs nothing and the loss is the price of the six new kinds. With nothing rehearsed the core ends the week good at the last day's kind only and at 0.542 at home. With home rehearsed and earlier days not, home ends at 0.220 and the earlier kinds are mostly gone again (crosswind 0.708). The pair with RLS is never more than 3.3% behind RLS on any kind all week, and at home it follows the core down, to 0.232 settled. This does not say the core is too small: trained from the start on home with crosswind and tether (Step 3) the same core gives up 13% at home, where two nights on those kinds cost 38%. Numbers: results/rung0-week-rows.txt; the reading: notes/2026-12-10-week-test.md."
     },
     "11-ceiling": {
-      "status": "Running",
+      "status": "Done",
       "started": "2026-12-11T05:04:29+00:00",
-      "note": "Running since 12:04 AM on December 11 on the RTX 5090 pod, ten processes side by side: five train a core of the same size from the start on home and all six kinds (20,000 steps), five take Step 2's core through the rehearsed week and six nights more with nothing new. About two hours expected (ten processes share the GPU and run slower than five did); the pod stops itself when both are in, and at 2:31 AM at the latest ($3.50). Approved by Jack at 11:37 PM on December 10; built and checked on CPU first."
+      "finished": "2026-12-11T06:52:43+00:00",
+      "verdict": "Sleep was not the fault. Given six nights with nothing new, the core that slept through the week ends within 7% of a core trained on everything from the start, on every question: 0.169 against 0.164 settled at home, and three kinds better, one worse, two level. Both are ahead of RLS at home again and beat it on four of the six kinds. By the rules set beforehand both readings are in between: the core trained on everything pays 36% at home for the six kinds, where a quarter was the mark, and the rested core is short of Step 10's marks.",
+      "note": "Five seeds a run, ten processes side by side on the RTX 5090, 12:03 to 1:55 AM on December 11, 112 minutes, $2.59. The longer sleep repeats Step 10's six nights to the last digit. Most of what rest gives comes the first night (home 0.248 to 0.183); the five after it add 0.014. In the first second in a kind, the core trained on everything and the rested core both beat RLS on all six. What the remaining price at home is made of is not settled: size, length of training, or what any learner owes for being open to more kinds. A core twice as wide, or trained twice as long, on everything would split these. Numbers: results/rung0-long-rows.txt, results/rung0-all-week-rows.txt, results/rung0-all-rows.txt; the reading: notes/2026-12-11-ceiling.md."
     }
   },
   "runs": [
@@ -191,6 +193,70 @@
         ]
       ],
       "note": "A new kind of world every day for six days, and the looped core sleeps on the day's log every night. Shown here: where each learner stands on the last morning, at home and in each of the six kinds, settled unless it says first second. With home and earlier days rehearsed the core ends the week better than it started on all six kinds and at 0.248 at home, twice its 0.121 and behind RLS (0.233): killed by its own rule. A week of the same nights with nothing new costs nothing. The morning-by-morning tables are in notes/2026-12-10-week-test.md."
+    },
+    {
+      "run": "gpu-rung0-ceiling",
+      "label": "Step 11: trained on everything, and a week with rest, five seeds (GPU)",
+      "kind": "GPU result",
+      "rung": 0,
+      "seeds": 5,
+      "trained": "A looped core trained 20,000 steps on home and all six kinds; and Step 2's core after twelve nights of 1,000 steps",
+      "when": "2026-12-11",
+      "week": "results/rung0-long-rows.txt",
+      "picks": [
+        [
+          "week-start",
+          "Looped core, as trained on home alone",
+          "start",
+          0,
+          "core"
+        ],
+        [
+          "week-all",
+          "Looped core, trained on everything from the start",
+          "start",
+          0,
+          "core",
+          "results/rung0-all-week-rows.txt"
+        ],
+        [
+          "week-rested",
+          "After the week and six nights of rest",
+          "long",
+          12,
+          "core"
+        ],
+        [
+          "week-replay",
+          "After the week, before any rest",
+          "long",
+          6,
+          "core"
+        ],
+        [
+          "week-rls",
+          "Fast weights, RLS, which never sleep",
+          "start",
+          0,
+          "partner"
+        ],
+        [
+          "week-pair-all",
+          "The pair: the core trained on everything, with RLS",
+          "start",
+          0,
+          "pair",
+          "results/rung0-all-week-rows.txt"
+        ],
+        [
+          "week-pair-rested",
+          "The pair after the week and six nights of rest",
+          "long",
+          12,
+          "pair"
+        ]
+      ],
+      "note": "Two ways to a core that knows home and six more kinds of world. One is trained on all of them from the start. The other is Step 2's core, which sleeps on one new kind a night for six nights and then six nights more with nothing new, everything rehearsed. Shown here: where each stands at home and in each kind, settled unless it says first second. The two end within 7% of each other on every question, both ahead of RLS at home and on four of the six kinds. The morning-by-morning table is in notes/2026-12-11-ceiling.md."
     },
     {
       "run": "cpu-rung0-quick",
