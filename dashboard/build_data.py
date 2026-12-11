@@ -25,6 +25,8 @@ REALITY = {"shim": "the harsh shim", "shim-mild": "the mild shim", "mujoco": "Mu
 EVENTS = {"teleport": "Teleports across the box", "reverse": "Reverses in mid-air", "float": "Gravity flips",
           "vanish": "Vanishes in plain view", "hidden": "Never comes out from behind the screen"}
 WATCHERS = {"latent": "Latent watcher", "pixel": "Pixel watcher"}
+# A run of ladder/week.py is shown by who stands where on a chosen morning: [id, label, way of sleeping, morning, who].
+WEEK_ASKS = [("home", "home, settled"), ("home1", "home, first second")]        # the first is the test the page opens on
 
 
 def slug(*parts):
@@ -33,6 +35,8 @@ def slug(*parts):
 
 
 def group(learner):
+    if learner.startswith("week-"):                     # a learner on a chosen morning of a week (see week_tests)
+        return {"week-rls": "Fast weights", "week-rest": "Control"}.get(learner, "Combined" if "pair" in learner else "Frozen model")
     if learner in ("truth", "pid") or learner.startswith("kalman"):
         return "Reference"
     if learner == "finetune":
@@ -80,6 +84,28 @@ def tests_of(metrics, unit):
         yield f"Transfer to {REALITY.get(kind, kind)}: craft lost", "% of craft", pick(table, "drive_lost")
 
 
+def week_tests(path, picks, unit, labels):
+    """Tests out of a week's rows (pod/export_week.py): at home and in each kind, the learners picked, each on its morning."""
+    block, rows, kinds = None, {}, []
+    for line in open(os.path.join(ROOT, path)):
+        p = line.split()
+        if line.startswith("# week|"):
+            kinds = line.strip().split("|kinds ")[1].split(",")
+        elif line.startswith("#"):
+            block = "settled" if line.startswith("# settled") else None
+        elif block and p:
+            tag = (p[0], 0, p[1]) if p[0] == "start" else (p[0], int(p[1]), p[2])
+            v = [float(x) for x in p[(2 if p[0] == "start" else 3):]]
+            rows[tag] = dict(zip(["home1", "home"] + kinds, zip(v[0::2], v[1::2])))
+    for col, name in WEEK_ASKS + [(k, FAMILY.get(k, k).lower()) for k in kinds]:
+        table = {}
+        for ident, label, arm, morning, who in picks:
+            labels[ident] = label
+            if (arm, morning, who) in rows:
+                table[ident] = list(rows[(arm, morning, who)][col])
+        yield f"Week: {name}", unit, table
+
+
 def build(out):
     plan = json.load(open(os.path.join(ROOT, "dashboard", "plan.json")))
     state = json.load(open(os.path.join(ROOT, "dashboard", "state.json")))
@@ -98,11 +124,14 @@ def build(out):
                "gpu_hours": state.get("gpu_hours", 0), "done": done, "total": len(steps), "updated": now}]
 
     runs, results = [], []
-    order = list(LABELS)
+    order, labels = list(LABELS), dict(LABELS)
     for n, run in enumerate(state.get("runs", [])):
         runs.append({k: run[k] for k in ("run", "label", "kind", "rung", "seeds", "trained", "when", "note")} | {"order": n})
         unit = "m/s²" if run["rung"] == 0 else "scaled m/s²"
-        if run.get("rows"):          # read out of a pod: a "# test|unit" line, then "learner mean [std]" lines (pod/export_rows.py)
+        if run.get("week"):          # a week of days and nights: the rows pod/export_week.py wrote, and who to show on which morning
+            inputs.append(run["week"])
+            tests = list(week_tests(run["week"], run["picks"], unit, labels))
+        elif run.get("rows"):        # read out of a pod: a "# test|unit" line, then "learner mean [std]" lines (pod/export_rows.py)
             inputs.append(run["rows"])
             tests = []
             for line in open(os.path.join(ROOT, run["rows"])):
@@ -122,7 +151,7 @@ def build(out):
                     continue
                 scale, digits = (100, 0) if u.startswith("%") else (1, 2)
                 results.append({"key": slug(run["run"], test, learner), "run": run["run"], "test": test, "test_order": t,
-                                "learner": learner, "learner_label": LABELS.get(learner, learner), "group": group(learner),
+                                "learner": learner, "learner_label": labels.get(learner, learner), "group": group(learner),
                                 "mean": round(mean * scale, digits), "std": None if std is None else round(std * scale, digits),
                                 "unit": u})
 

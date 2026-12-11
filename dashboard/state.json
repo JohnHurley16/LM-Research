@@ -1,7 +1,7 @@
 {
   "headline": "The latest test, a week of days and nights (Step 10): a new kind of world every day and sleep every night does not add up yet. Each night teaches the looped core its kind, and with home and earlier days rehearsed the core ends the week better on all six kinds, but it pays with home (0.121 to 0.248 settled) and ends behind RLS there (0.233), which is the plan's kill rule, met by 6%. A week of sleep with nothing new costs nothing, so the loss is the price of the new kinds. Before that: the looped core and RLS side by side make one learner with the core's scores at home and RLS's on unseen forces, and a frozen model trained on a wider family needs no such help (Step 3). Rung 0 has cost $18.97 so far.",
-  "pod": "None running. The stopped RTX 5090 pod ladder-rung0-migration holds the trained models. It stopped itself at 11:28 PM on December 10, when the week test had been read out.",
-  "job": "Nothing is running. The week test (Step 10) ran from 9:47 to 11:28 PM on December 10 and cost $2.33.",
+  "pod": "One running: the RTX 5090 pod ladder-rung0-migration, $1.39 an hour, started at 12:03 AM on December 11. It stops itself when Step 11 is in, and at 2:31 AM at the latest.",
+  "job": "Step 11, what this size can hold and whether more sleep gets there: two runs side by side, five seeds each. Started at 12:04 AM, about 1 hour 40 minutes expected.",
   "gpu_hours": 14.5,
   "steps": {
     "7-rung2-full": {
@@ -62,8 +62,9 @@
       "note": "Five seeds side by side on the RTX 5090, 9:47 to 11:28 PM on December 10, 100 minutes, $2.33. Four weeks from the same start. The control: a week of the same nights with nothing new leaves home at 0.104 settled, better than the 0.121 it started with, so sleeping itself costs nothing and the loss is the price of the six new kinds. With nothing rehearsed the core ends the week good at the last day's kind only and at 0.542 at home. With home rehearsed and earlier days not, home ends at 0.220 and the earlier kinds are mostly gone again (crosswind 0.708). The pair with RLS is never more than 3.3% behind RLS on any kind all week, and at home it follows the core down, to 0.232 settled. This does not say the core is too small: trained from the start on home with crosswind and tether (Step 3) the same core gives up 13% at home, where two nights on those kinds cost 38%. Numbers: results/rung0-week-rows.txt; the reading: notes/2026-12-10-week-test.md."
     },
     "11-ceiling": {
-      "status": "Not started",
-      "note": "Approved by Jack at 11:37 PM on December 10, built and checked on CPU by 12:10 AM. Two runs side by side on the RTX 5090 pod, five seeds each: a core of the same size trained from the start on home and all six kinds, and Step 2's core through the rehearsed week and six nights more with nothing new. About 1 hour 40 minutes, about $2.40, stopped at $3.50 at the latest."
+      "status": "Running",
+      "started": "2026-12-11T05:04:29+00:00",
+      "note": "Running since 12:04 AM on December 11 on the RTX 5090 pod, ten processes side by side: five train a core of the same size from the start on home and all six kinds (20,000 steps), five take Step 2's core through the rehearsed week and six nights more with nothing new. About 1 hour 40 minutes expected; the pod stops itself when both are in, and at 2:31 AM at the latest ($3.50). Approved by Jack at 11:37 PM on December 10; built and checked on CPU first."
     }
   },
   "runs": [
@@ -121,6 +122,75 @@
       "when": "2026-12-10",
       "rows": "results/rung0-teams-rows.txt",
       "note": "The looped core and the GRU of Step 2, each working with the RLS fast weights trained beside them, in two ways. \"X or RLS\": the two run side by side and the one with the smaller error over the last 20 ticks does the talking. \"X + fast correction\": an RLS readout learns the frozen model's error and is used when that has helped lately. Nothing was trained: the models are those of Step 2, and the members' own rows match that run to the last digit. Five seeds on an RTX 5090."
+    },
+    {
+      "run": "gpu-rung0-week",
+      "label": "Step 10: a week of days and nights, five seeds (GPU)",
+      "kind": "GPU result",
+      "rung": 0,
+      "seeds": 5,
+      "trained": "Step 2's models; the looped core sleeps 1,000 steps a night",
+      "when": "2026-12-10",
+      "week": "results/rung0-week-rows.txt",
+      "picks": [
+        [
+          "week-start",
+          "Looped core, as trained",
+          "start",
+          0,
+          "core"
+        ],
+        [
+          "week-replay",
+          "After the week: home and earlier days rehearsed",
+          "replay",
+          6,
+          "core"
+        ],
+        [
+          "week-home",
+          "After the week: home rehearsed",
+          "home",
+          6,
+          "core"
+        ],
+        [
+          "week-none",
+          "After the week: nothing rehearsed",
+          "none",
+          6,
+          "core"
+        ],
+        [
+          "week-rest",
+          "After a week at home, nothing new",
+          "rest",
+          6,
+          "core"
+        ],
+        [
+          "week-rls",
+          "Fast weights, RLS, which never sleep",
+          "start",
+          0,
+          "partner"
+        ],
+        [
+          "week-pair-start",
+          "The pair, as trained",
+          "start",
+          0,
+          "pair"
+        ],
+        [
+          "week-pair-replay",
+          "The pair after the rehearsed week",
+          "replay",
+          6,
+          "pair"
+        ]
+      ],
+      "note": "A new kind of world every day for six days, and the looped core sleeps on the day's log every night. Shown here: where each learner stands on the last morning, at home and in each of the six kinds, settled unless it says first second. With home and earlier days rehearsed the core ends the week better than it started on all six kinds and at 0.248 at home, twice its 0.121 and behind RLS (0.233): killed by its own rule. A week of the same nights with nothing new costs nothing. The morning-by-morning tables are in notes/2026-12-10-week-test.md."
     },
     {
       "run": "cpu-rung0-quick",
