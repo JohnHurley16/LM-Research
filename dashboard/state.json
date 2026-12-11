@@ -1,7 +1,7 @@
 {
   "headline": "The latest test, a week of days and nights (Step 10): a new kind of world every day and sleep every night does not add up yet. Each night teaches the looped core its kind, and with home and earlier days rehearsed the core ends the week better on all six kinds, but it pays with home (0.121 to 0.248 settled) and ends behind RLS there (0.233), which is the plan's kill rule, met by 6%. A week of sleep with nothing new costs nothing, so the loss is the price of the new kinds. Before that: the looped core and RLS side by side make one learner with the core's scores at home and RLS's on unseen forces, and a frozen model trained on a wider family needs no such help (Step 3). Rung 0 has cost $18.97 so far.",
   "pod": "One running: the RTX 5090 pod ladder-rung0-migration, $1.39 an hour, started at 12:03 AM on December 11. It stops itself when Step 11 is in, and at 2:31 AM at the latest.",
-  "job": "Step 11, what this size can hold and whether more sleep gets there: two runs side by side, five seeds each. Started at 12:04 AM, about 1 hour 40 minutes expected.",
+  "job": "Step 11: the longer sleep finished at 1:20 AM; the cores being trained on everything are at step 13,000 of 20,000 and should be in about 2:00 AM, at about $2.80 in all. The pod stops itself at 2:31 AM at the latest. The longer sleep, five seeds: six nights with nothing new take the core at home from 0.248 back to 0.169 settled, ahead of RLS (0.233) again, most of it in the first of those nights (0.183). It beats RLS on four of the six kinds again. It does not reach the marks set for a result: home is 40% above the 0.121 it started the week with, and four kinds are short of theirs.",
   "gpu_hours": 14.5,
   "steps": {
     "7-rung2-full": {
@@ -64,7 +64,7 @@
     "11-ceiling": {
       "status": "Running",
       "started": "2026-12-11T05:04:29+00:00",
-      "note": "Running since 12:04 AM on December 11 on the RTX 5090 pod, ten processes side by side: five train a core of the same size from the start on home and all six kinds (20,000 steps), five take Step 2's core through the rehearsed week and six nights more with nothing new. About 1 hour 40 minutes expected; the pod stops itself when both are in, and at 2:31 AM at the latest ($3.50). Approved by Jack at 11:37 PM on December 10; built and checked on CPU first."
+      "note": "Running since 12:04 AM on December 11 on the RTX 5090 pod, ten processes side by side: five train a core of the same size from the start on home and all six kinds (20,000 steps), five take Step 2's core through the rehearsed week and six nights more with nothing new. About two hours expected (ten processes share the GPU and run slower than five did); the pod stops itself when both are in, and at 2:31 AM at the latest ($3.50). Approved by Jack at 11:37 PM on December 10; built and checked on CPU first."
     }
   },
   "runs": [
