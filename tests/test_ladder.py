@@ -360,6 +360,25 @@ def test_all_family_holds_home_and_the_six_kinds():
     assert hist[-1]["loss"] == hist[-1]["loss"]
 
 
+def test_wider_cores_and_many_side_by_side():
+    """looped-3-x2 is the looped core with twice the units; and any number of learners can stand side by side."""
+    from ladder.learners import Arbiter
+    narrow, wide = build("looped-3", R0), build("looped-3-x2", R0)
+    size = lambda m: sum(p.numel() for p in m.parameters())
+    assert (narrow.name, narrow.hidden, wide.name, wide.hidden) == ("looped-3", 96, "looped-3-x2", 192) and 3 < size(wide) / size(narrow) < 4
+    assert build("looped-3-halt", R0).name == "looped-3-halt" and build("looped-3-x3", R0).hidden == 288
+    torch.manual_seed(0)
+    X, Y = torch.randn(4, 12, R0.in_dim), torch.randn(4, 12, R0.out_dim)
+    assert tuple(wide.unroll(X, Y).shape) == (4, 12, R0.out_dim)
+    members = [build("looped-3", R0), build("looped-3", R0), build("looped-3-x2", R0), build("fast-rls", R0)]
+    for m in members:
+        m.eval()
+    g = make_gen(5, DEV)
+    out = T.fly(Arbiter(members, margin=0.0), [(R0.sample(8, "train", g, DEV), 60)], 8, DEV, 3, R0)
+    alone = [T.fly(m, [(R0.sample(8, "train", make_gen(5, DEV), DEV), 60)], 8, DEV, 3, R0)["err"].mean() for m in members]
+    assert out["err"].mean() == out["err"].mean() and out["err"].mean() < 1.5 * min(alone)      # four untrained learners: no worse than the best by much
+
+
 def test_sleep_can_rehearse_earlier_days_or_nothing():
     model, g, quiet = build("gru", R0).to(DEV), make_gen(3, DEV), (lambda s: None)
     home, wind, twist = (tuple(t.cpu() for t in flights(R0, 16, 64, DEV, g, family=f)[:2]) for f in ("train", "wind", "twist"))
@@ -421,6 +440,20 @@ def slow_week_runs_end_to_end():
     assert "| 3 | Nothing new, the week rehearsed |" in W.summary(lg, "long")
     none = W.week(cfg, R0, DEV, 0, folder, lambda s: None, arms=())        # no nights: the morning questions of the learners as they are
     assert none["arms"] == {} and none["start"] == m["start"] and "As trained" in W.summary(none, "as trained")
+
+    # a bank of experts: every night a fresh copy of the core as trained sleeps, and nothing is overwritten
+    slept, real = [], W.T.sleep
+    W.T.sleep = lambda learner, *a, **k: (slept.append(id(learner)), real(learner, *a, **k))[1]
+    try:
+        bk = W.week(cfg, R0, DEV, 0, folder, lambda s: None, arms=("bank-pure", "bank"), order=("twist", "wind"))
+    finally:
+        W.T.sleep = real
+    assert len(slept) == 4 and len(set(slept)) == 1                        # the same core as trained every night, in both banks
+    assert [r["met"] for r in bk["arms"]["bank-pure"]] == ["twist", "wind"] and bk["start"] == m["start"]
+    assert bk["arms"]["bank-pure"][0]["core"] != m["arms"]["none"][0]["core"]      # the first expert beside the core as trained is not the expert alone
+    assert bk["arms"]["bank"][0]["core"] != bk["arms"]["bank-pure"][0]["core"]     # experts that rehearsed home are other experts
+    vals = [bk["arms"][a][n][w][k]["settled"] for a in bk["arms"] for n in range(2) for w in ("core", "pair") for k in ["home"] + list(R0.week_kinds)]
+    assert all(v == v and v < 100 for v in vals)
 
     # what the pod reads out while the week runs: the nights every seed has finished, whatever each has got to
     import subprocess

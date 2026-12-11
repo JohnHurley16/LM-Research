@@ -171,6 +171,21 @@ Added on the night of 10 December, after Step 10 was killed by its own rule: wit
 - **More sleep gets there** if after the six extra nights the core meets the marks Step 10 set for a result: at home within a quarter of its as-trained error (0.151 or less), and every kind within a quarter of where it stood the morning after its own night (crosswind 0.177, tether 0.224, thick water 0.301, crooked thruster 0.310, eddy 0.293, thrust fade 0.335). **It does not** if the core is still not ahead of RLS at home.
 - **What follows.** Room, and more sleep gets there: a week of new kinds needs nights of rest, and the next thing to build is a sleep that rehearses enough. Room, and more sleep does not get there: the way of sleeping is the fault, and that is where the work goes. No room: size or architecture, and the week cannot be fixed by sleeping differently.
 
+### 12. A bank of experts: nothing is overwritten
+
+Added on 11 December, after Step 11. A single core pays a third at home for six more kinds of world, whether it is told about them all at once or learns them night by night: the price comes with putting everything into one set of weights. The other way has a long history as a theory of the cerebellum (MOSAIC: many models side by side, each speaking where its own predictions have been good): keep what is known, add a module for what is new, and let prediction error decide who speaks. Every piece of it is already here: the arbiter of Step 2's pair, sleep, and RLS. Written before the run.
+
+    python -m ladder.week --models runs/rung0-full/seed0/models --preset full --seed 0 --arms bank-pure,bank --out runs/rung0-bank/seed0
+    python -m ladder.run --rung 0 --preset full --family all --learners looped-3-x3 --train-steps 20000 --sleep-steps 0 --seed 0 --out runs/rung0-all-x3/seed0
+    bash pod/weekjob.sh rung0-bank --arms bank-pure,bank                               # on a pod, as a job in a session (pod/session.sh)
+
+- **The bank.** The core as trained is never changed. Each night a fresh copy of it sleeps on the day's log alone, 1,000 steps, and joins the bank as an expert. By day the core as trained, the experts and RLS follow the flight side by side, and the one with the lowest error over the last second speaks, with no margin. Those two numbers were set on the CPU trial's small models. A second bank has its experts rehearse home while they sleep (half of every batch).
+- **What it reads.** Every morning, home and all six kinds, of the bank without RLS and of the bank with it.
+- **A result** if on the last morning the bank with RLS is within a quarter of the specialist at home (settled, 0.151 or less), holds every kind within a quarter of where it stood the morning after that kind's night, and beats the core trained on everything, paired with RLS (Step 11: 0.165 at home), at home and on at least four of the six kinds. A win is the usual one.
+- **Killed** if at home, settled, the bank with RLS is not better than the core trained on everything with RLS, or if it beats it on fewer than three kinds.
+- **Its weak point, read as well.** In the first second in a kind a bank has to find its expert, and a single core that knows the kind does not. Step 11's core trained on everything, with RLS, has 0.775, 0.799, 0.827, 0.931, 0.755 and 0.729 in the six kinds' first seconds.
+- **The size control.** A bank of six experts is seven cores. Single cores with 3.6 and 7.9 times the weights (`looped-3-x2`, `looped-3-x3`), trained on everything from the start as Step 11's was, three seeds each. If a single core of the bank's size does as well as the bank at home and on the kinds, what the bank gains is size, and what it keeps is that it never had to be told everything at once. It is more than size if the bank without RLS beats the `x3` core at home and on at least four kinds.
+
 ## What the results decide
 
 | Outcome | Next |

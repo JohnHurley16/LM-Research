@@ -23,6 +23,10 @@ Ways of sleeping, each a week of its own from the same start:
     none     the day's log and nothing else
     rest     the control: as replay, but every day is spent at home and nothing new is met. What it costs is the cost of sleeping itself
     long     the replay week, then six nights more with nothing new: half of every batch home flights, half the logs of the whole week
+    bank     nothing is overwritten. Each night a fresh copy of the core as trained sleeps on the day's log (half of every batch)
+             and home flights (half), and joins a bank of experts. Asked each morning: the core as trained and the experts side by
+             side, whoever has predicted best lately speaking ("core"), and the same with the fast weights among them ("pair")
+    bank-pure  as bank, with each expert sleeping on the day's log alone
     settle   as replay, with the step size falling to a twentieth over each night
     even     as settle, with the batch in thirds: the day's log, home flights, earlier days
 
@@ -42,7 +46,7 @@ import torch
 
 from . import tests as T
 from .core import flights, get_rung, make_gen
-from .learners import Truth, build, either
+from .learners import Arbiter, Truth, build, either
 from .report import FAMILY, _table
 
 PRESETS = {
@@ -57,11 +61,15 @@ ARMS = {"replay": "sleeping with home and earlier days rehearsed",
         "none": "sleeping on the day's log alone",
         "rest": "a week at home: sleeping every night with nothing new met",
         "long": "sleeping with home and earlier days rehearsed, then six nights more with nothing new and the whole week rehearsed",
+        "bank": "a bank of experts: each night a fresh copy of the core as trained sleeps on the day's log and home flights, and nothing is overwritten",
+        "bank-pure": "a bank of experts, each slept on its day's log alone",
         "settle": "sleeping with home and earlier days rehearsed, on a falling step size",
         "even": "sleeping on thirds of the day, home and earlier days, on a falling step size"}
 HOW = {"replay": dict(), "home": dict(older=False), "none": dict(older=False, home=False), "rest": dict(rest=True), "long": dict(more=6),
+       "bank": dict(bank=True, older=False), "bank-pure": dict(bank=True, older=False, home=False),
        "settle": dict(settle=True), "even": dict(settle=True, share=1 / 3)}
 DEFAULT_ARMS = ("replay", "none", "rest", "home")       # in the order they matter, should the clock run out
+BANK = dict(watch=20.0, margin=0.0)                     # how a bank of experts chooses its speaker (learners.Arbiter): the best record over the last second, no margin
 
 
 def load(name, rung, folder, device):
@@ -120,10 +128,11 @@ def week(cfg, rung, device, seed, models, log, arms=DEFAULT_ARMS, order=None, co
     if save:
         save(m)
     for arm in arms:
-        how = dict(dict(older=True, home=True, settle=False, share=0.5, rest=False, more=0), **HOW[arm])
+        how = dict(dict(older=True, home=True, settle=False, share=0.5, rest=False, more=0, bank=False), **HOW[arm])
         days = [("home", day) for day in at_home] if how["rest"] else [(kind, logs[kind]) for kind in order]
         nights = days + [("nothing", None)] * how["more"]         # after the week: nights with no new day behind them
         cur, rows = cur0, m["arms"].setdefault(arm, [])
+        bank = [cur0]                                             # a bank of experts: the core as trained, and every night's sleeper
         for n, (kind, day) in enumerate(nights):
             older = None
             if day is None:                                       # nothing new: half the batch home, half the logs of the whole week
@@ -131,10 +140,15 @@ def week(cfg, rung, device, seed, models, log, arms=DEFAULT_ARMS, order=None, co
             elif how["older"] and n:
                 older = (torch.cat([d[0] for _, d in days[:n]]), torch.cat([d[1] for _, d in days[:n]]))
             t0 = time.time()
-            cur = T.sleep(cur, day, home if how["home"] else None, cfg["night_steps"], cfg["batch"], device, seed * 100 + n, log=log,
-                          older=older, settle=how["settle"], share=how["share"])
+            cur = T.sleep(cur0 if how["bank"] else cur, day, home if how["home"] else None, cfg["night_steps"], cfg["batch"], device, seed * 100 + n,
+                          log=log, older=older, settle=how["settle"], share=how["share"])
             m["seconds"].setdefault("night", time.time() - t0)
-            row = {"met": kind, "core": morning(cur, B, device, s, rung, kinds), "pair": morning(either(cur, fast).to(device), B, device, s, rung, kinds)}
+            if how["bank"]:      # nothing is overwritten: the sleeper joins the bank, and whoever has predicted best lately speaks
+                bank.append(cur)
+                alone, beside = Arbiter(bank, name="bank", **BANK), Arbiter(bank + [fast], name="bank|" + fast.name, **BANK)
+            else:
+                alone, beside = cur, either(cur, fast)
+            row = {"met": kind, "core": morning(alone.to(device), B, device, s, rung, kinds), "pair": morning(beside.to(device), B, device, s, rung, kinds)}
             rows.append(row)
             for who in ("core", "pair"):
                 show(f"{arm} night {n + 1} ({kind})", who, row[who])

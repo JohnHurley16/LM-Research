@@ -2,7 +2,8 @@
 # What the pod does when it is started, now that the runs of rung 0 are finished and their models are on its disk.
 #
 # It starts one job once, by itself, as soon as the pod is up: pod/$JOB.sh, where JOB is set on the pod (teams: the test of the
-# combined learners; week: a week of days and nights; ceiling: Step 11). That works on the pod's own machine, and on a machine RunPod has moved the
+# combined learners; week: a week of days and nights; ceiling: Step 11; session: a queue of jobs, see pod/session.sh). That works on the
+# pod's own machine, and on a machine RunPod has moved the
 # pod to. On a moved pod the files may still be arriving when the container starts (they did, on 10 December: the disk was empty
 # for a minute), so nothing on the disk is touched until every model the job loads is there and the disk has stopped changing.
 # A pod started for any other reason (the job has already been started here, no GPU, no models) waits, and the container's
@@ -10,7 +11,7 @@
 #
 # The container's command, set on the pod (this file is fetched fresh, so it does not depend on the disk):
 #
-#   ( sleep 1800; while ps -eo args | grep -Eq 'm ladder[.]|pod/(teams|week|ceiling)[.]sh' || find /tmp/arriving -mmin -3 2> /dev/null | grep -q .;
+#   ( sleep 1800; while ps -eo args | grep -Eq 'm ladder[.]|pod/(teams|week|ceiling|session)[.]sh' || find /tmp/arriving -mmin -3 2> /dev/null | grep -q .;
 #     do sleep 60; done; [ -f /tmp/keep ] || runpodctl stop pod $RUNPOD_POD_ID ) > /tmp/deadman.log 2>&1 &
 #   for i in 1 2 3 4 5 6; do git clone -q --depth 1 -b claude/first-gpu-session https://github.com/JohnHurley16/LM-Research /root/boot
 #     > /tmp/clone.log 2>&1 && break; rm -rf /root/boot; sleep 20; done;
@@ -28,6 +29,7 @@ LIMIT=${LIMIT_MINUTES:-95}            # the pod is stopped this many minutes aft
 SETTLE=${SETTLE_SECONDS:-30}          # the disk counts as complete when it has not changed for two of these
 ARRIVING=${ARRIVING:-/tmp/arriving}   # kept fresh while files are arriving: the container's command does not stop the pod then
 JOB=${JOB:-teams}                     # the job this pod starts once by itself: pod/$JOB.sh, marked by logs/$JOB-launched
+MARK=$JOB${JOB_ID:+-$JOB_ID}          # JOB_ID names one start of the job, so that the same job can be started again another day
 LAUNCH=${LAUNCH:-bash pod/$JOB.sh}
 T0=$(date +%s)
 
@@ -69,8 +71,8 @@ fi
 mkdir -p "$L"
 
 # Once only. A pod started again after the job is started for its files.
-if [ -f "$L/$JOB-launched" ]; then
-  status "IDLE the job this pod starts by itself ($JOB) was started here earlier ($(cat "$L/$JOB-launched")). Nothing is running; the pod stops itself after 30 minutes."
+if [ -f "$L/$MARK-launched" ]; then
+  status "IDLE the job this pod starts by itself ($MARK) was started here earlier ($(cat "$L/$MARK-launched")). Nothing is running; the pod stops itself after 30 minutes."
   exit 0
 fi
 
@@ -111,6 +113,6 @@ if [ "$left" -lt 50 ]; then
   status "IDLE only $left of the $LIMIT minutes this pod may run are left, too few for its job ($JOB), so it was not started."
   exit 0
 fi
-date -u +%Y-%m-%dT%H:%M:%SZ > "$L/$JOB-launched"
+date -u +%Y-%m-%dT%H:%M:%SZ > "$L/$MARK-launched"
 COLLECT_SECONDS=${COLLECT_SECONDS:-3600} nohup $LAUNCH "$left" > "$L/$JOB.out" 2>&1 &      # waits to be read until the clock runs out
 note "STARTED the job ($JOB) at $(git log --oneline | head -n 1), with $left minutes on its clock"

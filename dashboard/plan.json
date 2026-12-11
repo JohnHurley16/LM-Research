@@ -47,6 +47,10 @@
     {"step": 11, "id": "11-ceiling", "title": "What this size can hold, and whether more sleep gets there",
      "question": "Step 10's core lost home to six new kinds. Is the core too small to hold them, or is a night at a time a poor way to put them there?",
      "reads": "A core of the same size trained from the start on home and all six kinds, asked the week's morning questions. And Step 2's core through the rehearsed week, then six nights more with nothing new and the whole week rehearsed. Five seeds each.",
-     "kills": "The size, if the core trained on everything is no better than RLS at home or beats RLS on fewer than three kinds. More sleep, if after six extra nights the core is still not ahead of RLS at home."}
+     "kills": "The size, if the core trained on everything is no better than RLS at home or beats RLS on fewer than three kinds. More sleep, if after six extra nights the core is still not ahead of RLS at home."},
+    {"step": 12, "id": "12-bank", "title": "A bank of experts: nothing is overwritten",
+     "question": "One core pays a third at home for six more kinds of world. Does a learner that never overwrites what it knows pay nothing: the core as trained, an expert added every night, RLS, and whoever has predicted best lately speaking?",
+     "reads": "Every morning of the week, home and all six kinds, for the bank without RLS and with it. Five seeds. Beside it, single cores with 3.6 and 7.9 times the weights trained on everything, to tell a better way of learning from a bigger learner.",
+     "kills": "At home the bank with RLS is not better than the core trained on everything with RLS, or it beats it on fewer than three of the six kinds."}
   ]
 }

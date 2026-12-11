@@ -201,11 +201,13 @@ class LoopedCore(Learner):
 
     With halt=True each stream stops looping when its own halting unit says so (adaptive
     computation time), and training pays a small price per loop used. loops=1 is a plain GRU.
+    hidden is the number of units in the block: 96, or a multiple of it for a wider core
+    (looped-3-x2 has twice the units, which is close to four times the weights).
     """
 
     def __init__(self, rung, hidden: int = 96, loops: int = 3, halt: bool = False, ponder_cost: float = 1e-3):
         super().__init__(rung)
-        self.name = f"looped-{loops}" + ("-halt" if halt else "")
+        self.name = f"looped-{loops}" + ("-halt" if halt else "") + (f"-x{hidden // 96}" if hidden != 96 else "")
         self.loops, self.halt, self.hidden, self.ponder_cost = loops, halt, hidden, ponder_cost
         self.inp = nn.Linear(rung.in_dim + rung.out_dim, hidden)
         self.cell = nn.GRUCell(hidden, hidden)
@@ -619,7 +621,7 @@ PLASTICITY = ("log_plast", "eta_lo", "eta_gain", "gate_k", "gate_b")      # the 
 
 
 def build(name: str, rung: Rung, **kw) -> Learner:
-    """truth | kalman[+bank] | mlp | gru | transformer | looped-K[-halt] | fast-{hebb,diag,rls}[-nogate][-sparse|-ternary][+bank]
+    """truth | kalman[+bank] | mlp | gru | transformer | looped-K[-halt][-xN] | fast-{hebb,diag,rls}[-nogate][-sparse|-ternary][+bank]
     | any trained one with +rls (see assisted) | A|B (see either)"""
     if "|" in name:                # two learners side by side, the better one lately speaks
         a, b = name.split("|", 1)
@@ -635,7 +637,8 @@ def build(name: str, rung: Rung, **kw) -> Learner:
     if base == "transformer": return TransformerLearner(rung, **kw)
     parts = base.split("-")
     if parts[0] == "looped":
-        return LoopedCore(rung, loops=int(parts[1]) if len(parts) > 1 else 3, halt="halt" in parts, **kw)
+        wide = next((int(p[1:]) for p in parts[2:] if p[:1] == "x" and p[1:].isdigit()), 1)      # looped-3-x2: twice the units
+        return LoopedCore(rung, loops=int(parts[1]) if len(parts) > 1 else 3, halt="halt" in parts, **dict({"hidden": 96 * wide}, **kw))
     if parts[0] == "fast":
         net = "sparse" if "sparse" in parts else "ternary" if "ternary" in parts else "mlp"
         return FastWeights(rung, writer=parts[1], gate="nogate" not in parts, bank=bank, net=net, name=name, **kw)
