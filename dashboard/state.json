@@ -1,8 +1,8 @@
 {
-  "headline": "The latest test: the looped core and RLS side by side, with whichever has been more accurate lately doing the talking, make one learner with the looped core's scores at home (0.12 settled, 0.68 on a revisit) and RLS's on the two unseen forces (0.21 on crosswind and on tether, where the core alone has 0.82 and 0.69). It gives up 1% in the first second after a change. The pair picks between its members and does not add to them, and Step 3 still holds: a frozen model trained on the wider family needs no such help. From the three rung-0 steps: RLS fast weights survive their kill rule but are not confirmed, the Hebbian rule is not good enough, the looped core is the best single learner, and after a night of sleep RLS is the best on tether and thick water. Rung 0 has cost $16.64 so far.",
-  "pod": "None running. One stopped RTX 5090 pod, ladder-rung0-migration, holds the trained models. The first pod, which could not get its GPU back, was deleted on the evening of December 10.",
-  "job": "Nothing is running. The week test (Step 10) is built and tried on CPU. Its run on the GPU waits for Jack's go.",
-  "gpu_hours": 12.8,
+  "headline": "The latest test, a week of days and nights (Step 10): a new kind of world every day and sleep every night does not add up yet. Each night teaches the looped core its kind, and with home and earlier days rehearsed the core ends the week better on all six kinds, but it pays with home (0.121 to 0.248 settled) and ends behind RLS there (0.233), which is the plan's kill rule, met by 6%. A week of sleep with nothing new costs nothing, so the loss is the price of the new kinds. Before that: the looped core and RLS side by side make one learner with the core's scores at home and RLS's on unseen forces, and a frozen model trained on a wider family needs no such help (Step 3). Rung 0 has cost $18.97 so far.",
+  "pod": "None running. The stopped RTX 5090 pod ladder-rung0-migration holds the trained models. It stopped itself at 11:28 PM on December 10, when the week test had been read out.",
+  "job": "Nothing is running. The week test (Step 10) ran from 9:47 to 11:28 PM on December 10 and cost $2.33.",
+  "gpu_hours": 14.5,
   "steps": {
     "7-rung2-full": {
       "status": "Not ready",
@@ -55,8 +55,11 @@
       "note": "Not approved yet: this is Jack's call. Rung 0 could only kill the idea. Here the same control counts: trained RLS has to beat its untrained twin clearly, and the looped core is now the model to beat."
     },
     "10-week": {
-      "status": "Not started",
-      "note": "Built and tried on CPU on December 10, with small models and one seed, which is not a result. There, each night taught its kind and rehearsal kept the earlier kinds (crosswind ends the week at 0.46 rehearsed, 0.82 not, from 0.76), but the week did not add up: home ended 50% worse. A week spent at home with nothing new cost nothing, so that cost belongs to the new kinds and not to sleeping. The full-size run waits for Jack's go: four ways of sleeping on Step 2's models, five seeds, about 1 hour 55 minutes on the RTX 5090, about $2.70."
+      "status": "Done",
+      "started": "2026-12-11T02:48:49+00:00",
+      "finished": "2026-12-11T04:25:19+00:00",
+      "verdict": "Killed by its own rule, by a small margin. With home and earlier days rehearsed, the looped core ends the week better than it started on all six kinds (crosswind 0.81 to 0.27, crooked thruster 1.31 to 0.37), but at home it ends at 0.248 settled, twice its 0.121, and RLS, which never sleeps, has 0.233. Each night works: the morning after its own night the core beats RLS on five of the six kinds. It does not last: by the end of the week it beats RLS on two.",
+      "note": "Five seeds side by side on the RTX 5090, 9:47 to 11:28 PM on December 10, 100 minutes, $2.33. Four weeks from the same start. The control: a week of the same nights with nothing new leaves home at 0.104 settled, better than the 0.121 it started with, so sleeping itself costs nothing and the loss is the price of the six new kinds. With nothing rehearsed the core ends the week good at the last day's kind only and at 0.542 at home. With home rehearsed and earlier days not, home ends at 0.220 and the earlier kinds are mostly gone again (crosswind 0.708). The pair with RLS is never more than 3.3% behind RLS on any kind all week, and at home it follows the core down, to 0.232 settled. This does not say the core is too small: trained from the start on home with crosswind and tether (Step 3) the same core gives up 13% at home, where two nights on those kinds cost 38%. Numbers: results/rung0-week-rows.txt; the reading: notes/2026-12-10-week-test.md."
     }
   },
   "runs": [
