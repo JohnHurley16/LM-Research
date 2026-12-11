@@ -69,6 +69,7 @@ What kills it: if no fast-weight learner beats every frozen model on Remember or
     python -m ladder.report runs/rung0-full                     # merge seeds that were run one at a time
     python -m ladder.pixels --steps 3000 --device cuda          # the watching track
     python -m ladder.week --models runs/rung0-full/seed0/models --preset full --device cuda --out runs/rung0-week/seed0   # a week of days and nights
+    python -m ladder.run --rung 0 --preset full --family all --learners looped-3 --sleep-steps 0   # one core trained on home and all six kinds
 
 Useful switches: `--reuse` (re-test with models already trained), `--train-steps N`, `--learners a,b,c`, `--family wide` (train on a wider family), `--pool N` (fly N training flights once instead of fresh ones every step).
 

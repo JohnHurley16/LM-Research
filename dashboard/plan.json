@@ -43,6 +43,10 @@
     {"step": 10, "id": "10-week", "title": "A week of days and nights",
      "question": "A new kind of world every day and sleep every night: does it add up over a week, or does each night cost what the earlier nights bought?",
      "reads": "Every morning, the error at home and on each of six kinds of world, met or not, for the looped core alone and for the pair with RLS. Three ways of sleeping and a control week spent at home, five seeds.",
-     "kills": "With earlier days rehearsed, the looped core ends the week worse at home than RLS fast weights, or better than it started on fewer than four of the six kinds."}
+     "kills": "With earlier days rehearsed, the looped core ends the week worse at home than RLS fast weights, or better than it started on fewer than four of the six kinds."},
+    {"step": 11, "id": "11-ceiling", "title": "What this size can hold, and whether more sleep gets there",
+     "question": "Step 10's core lost home to six new kinds. Is the core too small to hold them, or is a night at a time a poor way to put them there?",
+     "reads": "A core of the same size trained from the start on home and all six kinds, asked the week's morning questions. And Step 2's core through the rehearsed week, then six nights more with nothing new and the whole week rehearsed. Five seeds each.",
+     "kills": "The size, if the core trained on everything is no better than RLS at home or beats RLS on fewer than three kinds. More sleep, if after six extra nights the core is still not ahead of RLS at home."}
   ]
 }

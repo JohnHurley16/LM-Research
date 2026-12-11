@@ -31,7 +31,7 @@ at=$(TZ=America/New_York date -d "+$MIN minutes" +"%-I:%M %p")
 echo "This pod stops itself when the week is in, and at $at Eastern at the latest." > "$L/stop-note"
 rm -f "$L"/job-hold-*.running "$L/week-collected" "$L/done-$NAME"
 cp pod/progress.py "$W/progress.py"
-export PYTHONUNBUFFERED=1 OMP_NUM_THREADS=2 MKL_NUM_THREADS=2 PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
+export PYTHONUNBUFFERED=1 OMP_NUM_THREADS=${THREADS:-2} MKL_NUM_THREADS=${THREADS:-2} PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
 
 say "RUNNING a week of days and nights on the models of Step 2: a new kind of world each day, the looped core sleeping each night, $(echo $SEEDS | wc -w) seeds"
 mkdir -p "runs/$NAME"

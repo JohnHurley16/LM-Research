@@ -339,6 +339,27 @@ def test_week_kinds_are_new_and_flyable():
     return "Kalman, settled: " + ", ".join(note)
 
 
+def test_all_family_holds_home_and_the_six_kinds():
+    """The family of a core that is to meet nothing new in the week: half ordinary worlds, a twelfth each of the six kinds."""
+    from ladder.train import train
+    B = 6000
+    p = R0.sample(B, "all", make_gen(77, "cpu"), "cpu")
+    assert tuple(p.shape) == (B, 9)
+    marks = torch.stack([p[:, 2] != 0, p[:, 4] != 0, p[:, 5] != 0, p[:, 6] != 0, p[:, 7] != 0, p[:, 8] != 0], dim=-1)      # wind, tether, thick, twist, eddy, fade
+    assert marks.sum(-1).max() == 1                                  # a world is of one kind at most
+    assert abs((marks.sum(-1) == 0).float().mean().item() - 0.5) < 0.03
+    assert all(abs(marks[:, i].float().mean().item() - 1 / 12) < 0.02 for i in range(6))
+    inside = lambda col, i, lo, hi: bool(((p[:, col].abs() >= lo - 1e-6) & (p[:, col].abs() <= hi + 1e-6))[marks[:, i]].all())
+    assert inside(2, 0, 3.0, 6.0) and inside(4, 1, 0.5, 1.2) and inside(5, 2, 0.3, 0.8) and inside(6, 3, 0.26, 0.61) \
+        and inside(7, 4, 0.8, 1.6) and inside(8, 5, 0.3, 0.55)       # each kind in the ranges of its own family
+    g = make_gen(41, DEV)
+    out = T.fly(Truth(R0), [(R0.sample(64, "train", g, DEV), 100), (R0.sample(64, "all", g, DEV), 300)], 64, DEV, 9, R0)
+    assert out["err"].max() < 1e-3 and out["track"].max() < 60       # the truth reads it, and the pilot who knows nothing flies it
+    model = build("gru", R0).to(DEV)
+    hist, _ = train(model, 2, 8, 32, DEV, 0, log=lambda s: None, family="all")      # and a learner trains on it
+    assert hist[-1]["loss"] == hist[-1]["loss"]
+
+
 def test_sleep_can_rehearse_earlier_days_or_nothing():
     model, g, quiet = build("gru", R0).to(DEV), make_gen(3, DEV), (lambda s: None)
     home, wind, twist = (tuple(t.cpu() for t in flights(R0, 16, 64, DEV, g, family=f)[:2]) for f in ("train", "wind", "twist"))
@@ -385,6 +406,21 @@ def slow_week_runs_end_to_end():
     assert m["arms"]["replay"][0]["core"] != m["start"]["core"]            # a night changes the core
     md = W.summary(W.aggregate([m, m]), "week")
     assert "| 2 | Crosswind |" in md and "| 1 | At home, nothing new |" in md
+
+    # the longer sleep: the same nights as the rehearsed week, then nights with nothing new (one here, six in earnest)
+    more, lines = W.HOW["long"]["more"], []
+    W.HOW["long"]["more"] = 1
+    try:
+        lg = W.week(cfg, R0, DEV, 0, folder, lines.append, arms=("long",), order=("twist", "wind"))
+    finally:
+        W.HOW["long"]["more"] = more
+    assert [r["met"] for r in lg["arms"]["long"]] == ["twist", "wind", "nothing"] and lg["start"] == m["start"]
+    assert lg["arms"]["long"][:2] == m["arms"]["replay"]                   # night for night the rehearsed week
+    assert lg["arms"]["long"][2]["core"] != lg["arms"]["long"][1]["core"]
+    assert any(l.startswith("plan nights:2 ") and l.endswith(" per:3") for l in lines), lines[:3]
+    assert "| 3 | Nothing new, the week rehearsed |" in W.summary(lg, "long")
+    none = W.week(cfg, R0, DEV, 0, folder, lambda s: None, arms=())        # no nights: the morning questions of the learners as they are
+    assert none["arms"] == {} and none["start"] == m["start"] and "As trained" in W.summary(none, "as trained")
 
     # what the pod reads out while the week runs: the nights every seed has finished, whatever each has got to
     import subprocess

@@ -156,6 +156,21 @@ Added on 10 December, after Step 2 and the test of the combined learners, and be
 - **Kill rule.** With earlier days rehearsed, the idea of a core that learns by sleeping fails if the core ends the week worse at home (settled) than RLS fast weights are as trained, or if it is better than it started on fewer than four of the six kinds. Better means a win by the usual rule: a lower mean, by more than the two standard deviations added.
 - **What would be a result.** The core ends the week better than it started on all six kinds, within a quarter of its as-trained error at home, and with each kind within a quarter of where it stood the morning after its own night. The week without rehearsal should fail where this one holds; if it does not, rehearsal is not what does the work.
 
+### 11. What this size can hold, and whether more sleep gets there
+
+Added on the night of 10 December, after Step 10 was killed by its own rule: with home and earlier days rehearsed the looped core ended the week better than it started on all six kinds, and at 0.248 settled at home, twice its 0.121 and behind RLS (0.233). The control week showed that sleeping costs nothing by itself. That leaves two explanations, and they call for opposite fixes: the core is too small to hold home and six kinds, or it can hold them and a night at a time is a poor way to put them there. Written before the run.
+
+    python -m ladder.run --rung 0 --preset full --family all --learners looped-3 --sleep-steps 0 --seed 0 --out runs/rung0-all/seed0
+    python -m ladder.week --models runs/rung0-all/seed0/models --preset full --seed 0 --arms '' --out runs/rung0-all-week/seed0
+    python -m ladder.week --models runs/rung0-full/seed0/models --preset full --seed 0 --arms long --out runs/rung0-long/seed0
+    bash pod/ceiling.sh                                                                # both, five seeds, on a pod
+
+- **The ceiling.** One looped core of the same size, trained as Step 2 trained (20,000 steps), on a family that holds everything from the start: half home, a twelfth each of the six kinds (`--family all`). Then the week's morning questions, on the same worlds as Step 10 asked them. Nothing can do better at this size by sleeping than this does by being told everything at once.
+- **More sleep.** Step 2's core through the rehearsed week again, then six nights more with nothing new: half of every batch home flights, half the logs of the whole week. Read every morning. The first six nights repeat Step 10's from the same seeds, which checks that run.
+- **There is room** if the core trained on everything is within a quarter of the specialist at home (settled, 0.151 or less) and beats RLS on at least four of the six kinds. **There is not** if it is no better than RLS at home (0.233), or beats RLS on fewer than three kinds. A win is the usual one: a lower mean, by more than the two standard deviations added.
+- **More sleep gets there** if after the six extra nights the core meets the marks Step 10 set for a result: at home within a quarter of its as-trained error (0.151 or less), and every kind within a quarter of where it stood the morning after its own night (crosswind 0.177, tether 0.224, thick water 0.301, crooked thruster 0.310, eddy 0.293, thrust fade 0.335). **It does not** if the core is still not ahead of RLS at home.
+- **What follows.** Room, and more sleep gets there: a week of new kinds needs nights of rest, and the next thing to build is a sleep that rehearses enough. Room, and more sleep does not get there: the way of sleeping is the fault, and that is where the work goes. No room: size or architecture, and the week cannot be fixed by sleeping differently.
+
 ## What the results decide
 
 | Outcome | Next |

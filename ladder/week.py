@@ -22,6 +22,7 @@ Ways of sleeping, each a week of its own from the same start:
     home     half the day's log, half home flights: earlier days are not rehearsed
     none     the day's log and nothing else
     rest     the control: as replay, but every day is spent at home and nothing new is met. What it costs is the cost of sleeping itself
+    long     the replay week, then six nights more with nothing new: half of every batch home flights, half the logs of the whole week
     settle   as replay, with the step size falling to a twentieth over each night
     even     as settle, with the batch in thirds: the day's log, home flights, earlier days
 
@@ -55,9 +56,10 @@ ARMS = {"replay": "sleeping with home and earlier days rehearsed",
         "home": "sleeping with home rehearsed, earlier days not",
         "none": "sleeping on the day's log alone",
         "rest": "a week at home: sleeping every night with nothing new met",
+        "long": "sleeping with home and earlier days rehearsed, then six nights more with nothing new and the whole week rehearsed",
         "settle": "sleeping with home and earlier days rehearsed, on a falling step size",
         "even": "sleeping on thirds of the day, home and earlier days, on a falling step size"}
-HOW = {"replay": dict(), "home": dict(older=False), "none": dict(older=False, home=False), "rest": dict(rest=True),
+HOW = {"replay": dict(), "home": dict(older=False), "none": dict(older=False, home=False), "rest": dict(rest=True), "long": dict(more=6),
        "settle": dict(settle=True), "even": dict(settle=True, share=1 / 3)}
 DEFAULT_ARMS = ("replay", "none", "rest", "home")       # in the order they matter, should the clock run out
 
@@ -101,7 +103,8 @@ def week(cfg, rung, device, seed, models, log, arms=DEFAULT_ARMS, order=None, co
     home = (torch.cat([x for x, _ in rep]), torch.cat([y for _, y in rep]))
     logs = {kind: day_log(rung, kind, B, device, s) for kind in order}
     at_home = [day_log(rung, "train", B, device, s, draw=100 + n) for n in range(len(order))] if any(HOW[a].get("rest") for a in arms) else []
-    log(f"plan nights:{len(order)} steps:{cfg['night_steps']} arms:{','.join(arms)} order:{','.join(order)}")
+    per = [len(order) + HOW[a].get("more", 0) for a in arms]        # nights in each way of sleeping
+    log(f"plan nights:{len(order)} steps:{cfg['night_steps']} arms:{','.join(arms)} order:{','.join(order)} per:{','.join(map(str, per))}")
 
     def show(tag, who, r):      # pod/progress.py counts these lines and reads the seconds at their end
         log(f"{tag:<22} {who:<7} home {r['home']['first']:.2f}/{r['home']['settled']:.2f}  " + "  ".join(f"{k} {r[k]['settled']:.2f}" for k in kinds)
@@ -117,12 +120,15 @@ def week(cfg, rung, device, seed, models, log, arms=DEFAULT_ARMS, order=None, co
     if save:
         save(m)
     for arm in arms:
-        how = dict(dict(older=True, home=True, settle=False, share=0.5, rest=False), **HOW[arm])
+        how = dict(dict(older=True, home=True, settle=False, share=0.5, rest=False, more=0), **HOW[arm])
         days = [("home", day) for day in at_home] if how["rest"] else [(kind, logs[kind]) for kind in order]
+        nights = days + [("nothing", None)] * how["more"]         # after the week: nights with no new day behind them
         cur, rows = cur0, m["arms"].setdefault(arm, [])
-        for n, (kind, day) in enumerate(days):
+        for n, (kind, day) in enumerate(nights):
             older = None
-            if how["older"] and n:
+            if day is None:                                       # nothing new: half the batch home, half the logs of the whole week
+                day = (torch.cat([d[0] for _, d in days]), torch.cat([d[1] for _, d in days]))
+            elif how["older"] and n:
                 older = (torch.cat([d[0] for _, d in days[:n]]), torch.cat([d[1] for _, d in days[:n]]))
             t0 = time.time()
             cur = T.sleep(cur, day, home if how["home"] else None, cfg["night_steps"], cfg["batch"], device, seed * 100 + n, log=log,
@@ -161,7 +167,7 @@ def aggregate(per_seed):
 def summary(m, title, note=""):
     """The week as tables: one per way of sleeping and per who is asked. A row is a morning, a column what was asked."""
     kinds, order = m["kinds"], m["order"]
-    name = lambda k: "At home, nothing new" if k == "home" else FAMILY.get(k, k)
+    name = lambda k: {"home": "At home, nothing new", "nothing": "Nothing new, the week rehearsed"}.get(k) or FAMILY.get(k, k)
     head = ["Morning", "Met the day before", "Home, first second", "Home, settled"] + [name(k) for k in kinds]
     row = lambda tag, met, r: [tag, met, _cell(r["home"]["first"]), _cell(r["home"]["settled"])] + [_cell(r[k]["settled"]) for k in kinds]
     md = [f"# {title}", ""] + ([note, ""] if note else [])

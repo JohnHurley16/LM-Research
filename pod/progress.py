@@ -53,27 +53,38 @@ def timing():
 
 def week_row(path, text, job, name, bench):
     """One seed of a week of days and nights (ladder/week.py): nights done, out of the nights of every way of sleeping."""
-    plan = re.search(r"^plan nights:(\d+) steps:(\d+) arms:(\S+)", text, re.M)
-    nights, steps, arms = (int(plan.group(1)), int(plan.group(2)), plan.group(3).split(",")) if plan else (6, 1000, ["replay"])
-    total = nights * len(arms)
+    plan = re.search(r"^plan nights:(\d+) steps:(\d+) arms:(\S*) order:(\S*)(?: per:(\S*))?", text, re.M)
+    nights, steps = (int(plan.group(1)), int(plan.group(2))) if plan else (6, 1000)
+    arms = [a for a in plan.group(3).split(",") if a] if plan else ["replay"]
+    per = [int(x) for x in (plan.group(5) or "").split(",") if x] if plan else []          # nights in each way of sleeping
+    if len(per) != len(arms):
+        per = [nights] * len(arms)
+    total = sum(per)
     done = re.findall(r"^\S+ night \d+ \(\w+\)\s+pair .*\((\d+)s\)$", text, re.M)       # the line that ends a night and its morning
     finished = bool(re.search(r"^done in ", text, re.M))
-    per = float(done[-1]) / len(done) if done else bench.get("looped-3", 0.3) * steps + 60          # seconds a night and its morning take
+    label = "Seed " + name.replace("seed", "")
+    if total == 0:                                           # no nights asked for: only the morning questions, of the learners as they are
+        return {"key": f"{job}-{name}", "kind": "seed", "job": job, "label": label, "state": "finished" if finished else "testing",
+                "detail": "finished" if finished else "asking the morning questions of the learners as trained",
+                "progress": 100 if finished else 50, "eta": "" if finished else iso(now + 60), "left": 0.0 if finished else 60.0}
+    per_night = float(done[-1]) / len(done) if done else bench.get("looped-3", 0.3) * steps + 60          # seconds a night and its morning take
     part = 0.0
     tail = text[text.rfind(" pair "):] if done else text
     now_at = re.findall(r"^\s+\[sleep \S+\] step\s+(\d+)/(\d+)", tail, re.M)
     if now_at and not finished:
         part = 0.85 * int(now_at[-1][0]) / max(1, int(now_at[-1][1]))
     n = min(total, len(done) + part)
-    left = 0.0 if finished else max(20.0, per * (total - n))
+    left = 0.0 if finished else max(20.0, per_night * (total - n))
     if finished:
         state, detail = "finished", "finished"
     elif not plan or "as trained" not in text:
-        state, detail = "starting", "flying the six days and testing the learners as trained"
+        state, detail = "starting", "flying the days and testing the learners as trained"
     else:
-        k = min(total - 1, len(done))
-        state, detail = "sleep", f"night {k % nights + 1} of {nights}, way of sleeping {k // nights + 1} of {len(arms)} ({arms[k // nights]})"
-    return {"key": f"{job}-{name}", "kind": "seed", "job": job, "label": "Seed " + name.replace("seed", ""), "state": state, "detail": detail,
+        i, k = 0, min(total - 1, len(done))
+        while k >= per[i]:
+            k -= per[i]; i += 1
+        state, detail = "sleep", f"night {k + 1} of {per[i]}, way of sleeping {i + 1} of {len(arms)} ({arms[i]})"
+    return {"key": f"{job}-{name}", "kind": "seed", "job": job, "label": label, "state": state, "detail": detail,
             "progress": 100 if finished else round(100 * n / total), "eta": iso(now + left) if left else "", "left": left}
 
 

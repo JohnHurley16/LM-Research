@@ -2,7 +2,7 @@
 # What the pod does when it is started, now that the runs of rung 0 are finished and their models are on its disk.
 #
 # It starts one job once, by itself, as soon as the pod is up: pod/$JOB.sh, where JOB is set on the pod (teams: the test of the
-# combined learners; week: a week of days and nights). That works on the pod's own machine, and on a machine RunPod has moved the
+# combined learners; week: a week of days and nights; ceiling: Step 11). That works on the pod's own machine, and on a machine RunPod has moved the
 # pod to. On a moved pod the files may still be arriving when the container starts (they did, on 10 December: the disk was empty
 # for a minute), so nothing on the disk is touched until every model the job loads is there and the disk has stopped changing.
 # A pod started for any other reason (the job has already been started here, no GPU, no models) waits, and the container's
@@ -10,7 +10,7 @@
 #
 # The container's command, set on the pod (this file is fetched fresh, so it does not depend on the disk):
 #
-#   ( sleep 1800; while ps -eo args | grep -Eq 'm ladder[.]|pod/(teams|week)[.]sh' || find /tmp/arriving -mmin -3 2> /dev/null | grep -q .;
+#   ( sleep 1800; while ps -eo args | grep -Eq 'm ladder[.]|pod/(teams|week|ceiling)[.]sh' || find /tmp/arriving -mmin -3 2> /dev/null | grep -q .;
 #     do sleep 60; done; [ -f /tmp/keep ] || runpodctl stop pod $RUNPOD_POD_ID ) > /tmp/deadman.log 2>&1 &
 #   for i in 1 2 3 4 5 6; do git clone -q --depth 1 -b claude/first-gpu-session https://github.com/JohnHurley16/LM-Research /root/boot
 #     > /tmp/clone.log 2>&1 && break; rm -rf /root/boot; sleep 20; done;
@@ -34,11 +34,11 @@ T0=$(date +%s)
 note() { echo "$(date -u +%Y-%m-%dT%H:%M:%SZ) $*"; }                    # to the container's own disk
 status() { echo "$(date -u +%Y-%m-%dT%H:%M:%SZ) $*" | tee "$L/status" >> "$L/step.log"; note "$*"; }
 models() {       # the trained models the job loads
-  if [ "$JOB" = week ]; then
-    for s in 0 1 2 3 4; do for n in looped-3 fast-rls; do echo "$R/runs/rung0-full/seed$s/models/$n.pt"; done; done
-  else
+  if [ "$JOB" = teams ]; then
     for s in 0 1 2 3 4; do for n in looped-3 gru fast-rls; do echo "$R/runs/rung0-full/seed$s/models/$n.pt"; done; done
     for s in 0 1 2; do for n in looped-3 gru fast-rls; do echo "$R/runs/rung0-wide/seed$s/models/$n.pt"; done; done
+  else       # week, ceiling: Step 2's looped core and its fast weights
+    for s in 0 1 2 3 4; do for n in looped-3 fast-rls; do echo "$R/runs/rung0-full/seed$s/models/$n.pt"; done; done
   fi
 }
 ALL=$(models | wc -l)

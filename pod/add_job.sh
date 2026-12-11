@@ -16,7 +16,7 @@ shift 2
 OUT=$R/runs/$NAME
 mkdir -p "$OUT"
 cd "$R" || exit 1
-export PYTHONUNBUFFERED=1 OMP_NUM_THREADS=2 MKL_NUM_THREADS=2 PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
+export PYTHONUNBUFFERED=1 OMP_NUM_THREADS=${THREADS:-2} MKL_NUM_THREADS=${THREADS:-2} PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
 touch "$L/job-$NAME.running"
 grep -q "^$NAME|" "$L/jobs" 2> /dev/null || echo "$NAME|$SEEDS|$*" >> "$L/jobs"
 echo "$(date -u +%Y-%m-%dT%H:%M:%SZ) ADDED $NAME, seeds $SEEDS: $*" >> "$L/step.log"

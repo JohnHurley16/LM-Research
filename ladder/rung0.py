@@ -51,9 +51,10 @@ TRAIN_RANGES = dict(alpha=(8.0, 24.0), beta=(0.0, 3.0), gy=(-12.0, 0.0))
 
 
 def sample_family(B: int, family: str, gen, device) -> torch.Tensor:
-    """family: 'train', a held-out kind ('wind', 'tether', 'thick'; 'twist', 'eddy', 'fade'), or 'wide' (train mixed with wind and tether).
+    """family: 'train', a held-out kind ('wind', 'tether', 'thick'; 'twist', 'eddy', 'fade'), 'wide' (train mixed with wind and
+    tether), or 'all' (train mixed with all six kinds: the family of a core that is to meet nothing new in the week test).
 
-    The three newer kinds return nine columns (EXTRA_KEYS after the six), everything else six. No family
+    The three newer kinds and 'all' return nine columns (EXTRA_KEYS after the six), everything else six. No older family
     draws more random numbers than before, so the worlds of the older tests are what they always were.
     """
     r = torch.rand(B, 6, generator=gen, device=device)
@@ -76,6 +77,23 @@ def sample_family(B: int, family: str, gen, device) -> torch.Tensor:
         kind = torch.rand(B, generator=gen, device=device)
         gx = torch.where((kind >= 0.5) & (kind < 0.75), wind, gx)
         kappa = torch.where(kind >= 0.75, 0.5 + 0.7 * r[:, 5], kappa)
+    elif family == "all":         # half ordinary, and a twelfth each of the six kinds of the week: each drawn as its own family draws it
+        kind = torch.rand(B, generator=gen, device=device)
+        which = torch.clamp(torch.floor((kind - 0.5) * 12.0), -1.0, 5.0)        # -1: ordinary; 0 to 5: its place in WEEK_KINDS
+        at = lambda name: which == float(WEEK_KINDS.index(name))
+        side = torch.where(r[:, 5] < 0.5, -1.0, 1.0)
+        zero = torch.zeros(B, device=device)
+        gx = torch.where(at("wind"), wind, gx)
+        kappa = torch.where(at("tether"), 0.5 + 0.7 * r[:, 4], kappa)
+        cq = torch.where(at("thick"), 0.3 + 0.5 * r[:, 5], cq)
+        beta = torch.where(at("thick"), 0.5 * r[:, 1], beta)
+        theta = torch.where(at("twist"), (0.26 + 0.35 * r[:, 4]) * side, zero)
+        swirl = torch.where(at("eddy"), (0.8 + 0.8 * r[:, 4]) * side, zero)
+        fade = torch.where(at("fade"), 0.3 + 0.25 * r[:, 4], zero)
+        gy = torch.where(at("fade"), 0.5 * gy, gy)
+        pull = torch.sqrt(gx * gx + gy * gy) + 0.5 * EDDY_RADIUS * swirl.abs()
+        alpha = torch.maximum(alpha, (1.3 * pull + 3.0) / ((1.0 - fade) * torch.cos(theta)))
+        return torch.stack([alpha, beta, gx, gy, kappa, cq, theta, swirl, fade], dim=-1)
     elif family in ("twist", "eddy", "fade"):
         side = torch.where(r[:, 5] < 0.5, -1.0, 1.0)
         theta, swirl, fade = (torch.zeros(B, device=device) for _ in range(3))

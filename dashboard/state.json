@@ -60,6 +60,10 @@
       "finished": "2026-12-11T04:25:19+00:00",
       "verdict": "Killed by its own rule, by a small margin. With home and earlier days rehearsed, the looped core ends the week better than it started on all six kinds (crosswind 0.81 to 0.27, crooked thruster 1.31 to 0.37), but at home it ends at 0.248 settled, twice its 0.121, and RLS, which never sleeps, has 0.233. Each night works: the morning after its own night the core beats RLS on five of the six kinds. It does not last: by the end of the week it beats RLS on two.",
       "note": "Five seeds side by side on the RTX 5090, 9:47 to 11:28 PM on December 10, 100 minutes, $2.33. Four weeks from the same start. The control: a week of the same nights with nothing new leaves home at 0.104 settled, better than the 0.121 it started with, so sleeping itself costs nothing and the loss is the price of the six new kinds. With nothing rehearsed the core ends the week good at the last day's kind only and at 0.542 at home. With home rehearsed and earlier days not, home ends at 0.220 and the earlier kinds are mostly gone again (crosswind 0.708). The pair with RLS is never more than 3.3% behind RLS on any kind all week, and at home it follows the core down, to 0.232 settled. This does not say the core is too small: trained from the start on home with crosswind and tether (Step 3) the same core gives up 13% at home, where two nights on those kinds cost 38%. Numbers: results/rung0-week-rows.txt; the reading: notes/2026-12-10-week-test.md."
+    },
+    "11-ceiling": {
+      "status": "Not started",
+      "note": "Approved by Jack at 11:37 PM on December 10, built and checked on CPU by 12:10 AM. Two runs side by side on the RTX 5090 pod, five seeds each: a core of the same size trained from the start on home and all six kinds, and Step 2's core through the rehearsed week and six nights more with nothing new. About 1 hour 40 minutes, about $2.40, stopped at $3.50 at the latest."
     }
   },
   "runs": [

@@ -187,7 +187,9 @@ def main():
     ap.add_argument("--reuse", action="store_true", help="load trained models from the output folder if present")
     ap.add_argument("--train-steps", type=int, default=None, help="override the training steps of every learner")
     ap.add_argument("--learners", default=None, help="comma-separated learners to train instead of the preset's")
-    ap.add_argument("--family", default="train", help="training family: train, or wide (rung 0: adds crosswind and tether)")
+    ap.add_argument("--family", default="train", help="training family: train, wide (rung 0: adds crosswind and tether), "
+                                                      "or all (rung 0: adds the six kinds of the week test)")
+    ap.add_argument("--sleep-steps", type=int, default=None, help="override the steps of the sleep test (0: leave it out)")
     ap.add_argument("--reality", default="", help="comma-separated stand-ins for reality to transfer into: shim, mujoco")
     ap.add_argument("--pool", type=int, default=None, help="train from a pool of this many pre-flown flights (0: fly fresh every step)")
     ap.add_argument("--finetune-lr", type=float, default=None, help="fix the online fine-tuning step size (default: best of five)")
@@ -203,6 +205,8 @@ def main():
                        + ("" if args.train_steps >= 5000 else " It shows the pipeline working. It is not a result."))
     if args.pool is not None:
         cfg["pool"] = args.pool
+    if args.sleep_steps is not None:
+        cfg["sleep_steps"] = args.sleep_steps
     out = args.out or os.path.join("runs", f"{rung.name}-{args.preset}" + ("" if args.family == "train" else f"-{args.family}"))
     os.makedirs(out, exist_ok=True)
     logf = open(os.path.join(out, "log.txt"), "a")
