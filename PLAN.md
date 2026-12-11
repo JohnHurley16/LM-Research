@@ -142,6 +142,20 @@ Answers: does predicting in a learned encoding pick up more physics than predict
 
 Open `viewer/index.html`, **Recorded run**, **Load a run file**, and pick any `trace.json` a run wrote. Three sample traces from tonight are built in.
 
+### 10. A week of days and nights
+
+Added on 10 December, after Step 2 and the test of the combined learners, and before rung 1. By then three things had been measured apart: the looped core side by side with RLS copes with an unseen kind of world at once (0.21 on crosswind, where the core alone has 0.82); a night of sleep moves an unseen kind into the core (0.18 the next morning); and that one night costs the core 12% in the first second at home. Nobody had asked what happens day after day.
+
+    python -m ladder.week --models runs/rung0-full/seed0/models --preset full --device cuda --seed 0 --out runs/rung0-week/seed0     # per seed
+    bash pod/week.sh                                                                                                                  # five seeds on a pod
+
+- **The week.** Six kinds of world the models never trained on, one a day: crosswind, tether, thick water, and three added for this (`ladder/rung0.py`): a crooked thruster (the thrust acts through a rotation), an eddy (a current circling the origin) and thrust fade (full thrust falls short). Each night the looped core sleeps on the day's log, 1,000 steps. Each morning everything is asked again: a switch at home, and all six kinds, met or not, of the core alone and of the pair. Nothing is trained before the first night: the models are Step 2's.
+- **Ways of sleeping.** With home and the earlier days rehearsed (half of each batch the day's log, a quarter home, a quarter earlier days); with home rehearsed and earlier days not; with nothing rehearsed.
+- **The control: a week at home.** The same six nights, slept the same way, after six days in worlds of the kind the models were trained on. Nothing new is met, so what this week costs at home is the cost of sleeping itself, and what the other weeks cost beyond it is the price of the new kinds. Added after the CPU trial and before the GPU run (`notes/2026-12-10-week-test.md`).
+- **What it reads.** Whether the week adds up. At the end of the week, with earlier days rehearsed: is the core better than it started on the kinds it met, has it kept the ones it met first, and what has it paid at home, beyond what the week at home paid? And the pair: is it, every morning and on every kind, at least as good as RLS alone, and does it keep the core's score at home?
+- **Kill rule.** With earlier days rehearsed, the idea of a core that learns by sleeping fails if the core ends the week worse at home (settled) than RLS fast weights are as trained, or if it is better than it started on fewer than four of the six kinds. Better means a win by the usual rule: a lower mean, by more than the two standard deviations added.
+- **What would be a result.** The core ends the week better than it started on all six kinds, within a quarter of its as-trained error at home, and with each kind within a quarter of where it stood the morning after its own night. The week without rehearsal should fail where this one holds; if it does not, rehearsal is not what does the work.
+
 ## What the results decide
 
 | Outcome | Next |

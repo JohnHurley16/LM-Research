@@ -1,0 +1,219 @@
+"""A week of days and nights on rung 0.
+
+Each day the craft meets a kind of world it was never trained on. Each night the looped core
+sleeps on the day's log. Each morning everything is asked again: a switch at home, and every
+kind of world, whether it has been met or not. The question is whether this adds up over a week,
+or whether each night costs what the nights before it bought.
+
+    python -m ladder.week --models runs/rung0-full/seed0/models --preset full --device cuda --seed 0 --out runs/rung0-week/seed0
+    python -m ladder.week --models runs/cpu-assist/models --preset quick --device cpu            # minutes: checks the plumbing
+
+Nothing is trained before the first night: the looped core and the RLS fast weights are loaded as
+a rung-0 run left them. Only the core sleeps. The fast weights stay as they are all week.
+
+Who is asked each morning:
+
+    core     the looped core alone, as it is that morning
+    pair     that core side by side with the fast weights, whichever has predicted better lately speaking
+
+Ways of sleeping, each a week of its own from the same start:
+
+    replay   half of every batch is the day's log, a quarter home flights, a quarter the logs of earlier days
+    home     half the day's log, half home flights: earlier days are not rehearsed
+    none     the day's log and nothing else
+    rest     the control: as replay, but every day is spent at home and nothing new is met. What it costs is the cost of sleeping itself
+    settle   as replay, with the step size falling to a twentieth over each night
+    even     as settle, with the batch in thirds: the day's log, home flights, earlier days
+
+The day's flight is flown by the model-free pilot, so its log is the same whoever watches, and every
+way of sleeping learns from the same six logs (the week at home from six logs of its own). The morning's worlds are other worlds of the
+same kinds, and the same ones every morning, so two mornings differ only in the learner.
+"""
+from __future__ import annotations
+
+import argparse
+import copy
+import json
+import os
+import time
+
+import torch
+
+from . import tests as T
+from .core import flights, get_rung, make_gen
+from .learners import Truth, build, either
+from .report import FAMILY, _table
+
+PRESETS = {
+    "quick": dict(batch=96, flight=128, eval_streams=96, night_steps=200, replay=768,
+                  note="Quick preset: 96 streams and 200 steps a night, one seed. It shows the week running. It is not a result."),
+    "full": dict(batch=512, flight=128, eval_streams=2048, night_steps=1000, replay=4096, note="Full preset."),
+    "tiny": dict(batch=16, flight=128, eval_streams=8, night_steps=2, replay=32,
+                 note="Tiny preset: a smoke test, two steps a night. The numbers mean nothing."),
+}
+ARMS = {"replay": "sleeping with home and earlier days rehearsed",
+        "home": "sleeping with home rehearsed, earlier days not",
+        "none": "sleeping on the day's log alone",
+        "rest": "a week at home: sleeping every night with nothing new met",
+        "settle": "sleeping with home and earlier days rehearsed, on a falling step size",
+        "even": "sleeping on thirds of the day, home and earlier days, on a falling step size"}
+HOW = {"replay": dict(), "home": dict(older=False), "none": dict(older=False, home=False), "rest": dict(rest=True),
+       "settle": dict(settle=True), "even": dict(settle=True, share=1 / 3)}
+DEFAULT_ARMS = ("replay", "none", "rest", "home")       # in the order they matter, should the clock run out
+
+
+def load(name, rung, folder, device):
+    model = build(name, rung).to(device)
+    model.load_state_dict(torch.load(os.path.join(folder, f"{name}.pt"), map_location=device))
+    model.eval()
+    return model
+
+
+def morning(learner, B, device, s, rung, kinds):
+    """What one learner is asked on one morning: a switch at home, then every kind of world (first second in it, settled, first second back home)."""
+    a = T.test_adapt(learner, B, device, s, rung)
+    out = {"home": {"first": a["switch_1s"], "settled": a["switch_settled"]}}
+    for kind in kinds:
+        r = T.extrapolate_one(learner, B, device, s + 500, rung, kind, rung.week_kinds.index(kind))
+        out[kind] = {"first": r["away_1s"], "settled": r["away_late"], "back": r["back_1s"]}
+    return out
+
+
+def day_log(rung, kind, B, device, s, draw=None):
+    """The sensed flight of one day in a kind of world: two 128-tick slices per stream, as the sleep test keeps them.
+
+    kind "train" is a day at home: other worlds of the kind the models were trained on, with draw naming the day."""
+    draw = rung.week_kinds.index(kind) if draw is None else draw
+    _, slices = T.extrapolate_one(Truth(rung).to(device), B, device, s, rung, kind, draw, keep=True)
+    return torch.cat([x for x, _ in slices]).cpu(), torch.cat([y for _, y in slices]).cpu()
+
+
+def week(cfg, rung, device, seed, models, log, arms=DEFAULT_ARMS, order=None, core="looped-3", partner="fast-rls", save=None):
+    """One seed's week in every way of sleeping asked for. save(metrics so far) is called after the first morning and after every night."""
+    order = list(order or rung.week_kinds)
+    kinds = list(rung.week_kinds)
+    B, s, began = cfg["eval_streams"], seed * 1000, time.time()
+    torch.manual_seed(seed)
+    cur0, fast = load(core, rung, models, device), load(partner, rung, models, device)
+
+    g = make_gen(seed * 1000 + 7, device)        # home flights to rehearse: drawn as run.py draws them for its sleep test
+    rep = [tuple(t.cpu() for t in flights(rung, cfg["batch"], cfg["flight"], device, g)[:2]) for _ in range(max(1, cfg["replay"] // cfg["batch"]))]
+    home = (torch.cat([x for x, _ in rep]), torch.cat([y for _, y in rep]))
+    logs = {kind: day_log(rung, kind, B, device, s) for kind in order}
+    at_home = [day_log(rung, "train", B, device, s, draw=100 + n) for n in range(len(order))] if any(HOW[a].get("rest") for a in arms) else []
+    log(f"plan nights:{len(order)} steps:{cfg['night_steps']} arms:{','.join(arms)} order:{','.join(order)}")
+
+    def show(tag, who, r):      # pod/progress.py counts these lines and reads the seconds at their end
+        log(f"{tag:<22} {who:<7} home {r['home']['first']:.2f}/{r['home']['settled']:.2f}  " + "  ".join(f"{k} {r[k]['settled']:.2f}" for k in kinds)
+            + f"  ({time.time() - began:.0f}s)")
+
+    t0 = time.time()
+    m = {"rung": rung.name, "order": order, "kinds": kinds, "night_steps": cfg["night_steps"], "core": core, "partner": partner,
+         "start": {"core": morning(cur0, B, device, s, rung, kinds), "partner": morning(fast, B, device, s, rung, kinds),
+                   "pair": morning(either(cur0, fast).to(device), B, device, s, rung, kinds)}, "arms": {}, "seconds": {}}
+    for who in ("core", "partner", "pair"):
+        show("as trained", who, m["start"][who])
+    m["seconds"]["morning"] = (time.time() - t0) / 3
+    if save:
+        save(m)
+    for arm in arms:
+        how = dict(dict(older=True, home=True, settle=False, share=0.5, rest=False), **HOW[arm])
+        days = [("home", day) for day in at_home] if how["rest"] else [(kind, logs[kind]) for kind in order]
+        cur, rows = cur0, m["arms"].setdefault(arm, [])
+        for n, (kind, day) in enumerate(days):
+            older = None
+            if how["older"] and n:
+                older = (torch.cat([d[0] for _, d in days[:n]]), torch.cat([d[1] for _, d in days[:n]]))
+            t0 = time.time()
+            cur = T.sleep(cur, day, home if how["home"] else None, cfg["night_steps"], cfg["batch"], device, seed * 100 + n, log=log,
+                          older=older, settle=how["settle"], share=how["share"])
+            m["seconds"].setdefault("night", time.time() - t0)
+            row = {"met": kind, "core": morning(cur, B, device, s, rung, kinds), "pair": morning(either(cur, fast).to(device), B, device, s, rung, kinds)}
+            rows.append(row)
+            for who in ("core", "pair"):
+                show(f"{arm} night {n + 1} ({kind})", who, row[who])
+            if save:
+                save(m)
+            if str(device).startswith("cuda"):
+                torch.cuda.empty_cache()
+    return m
+
+
+def _cell(v, dp=2):
+    return f"{v[0]:.{dp}f} ± {v[1]:.{dp}f}" if isinstance(v, (list, tuple)) else f"{v:.{dp}f}"
+
+
+def aggregate(per_seed):
+    """Mean and standard deviation over seeds of every number, keeping the shape of one seed's metrics."""
+    def go(items):
+        first = items[0]
+        if isinstance(first, dict):
+            return {k: go([it[k] for it in items]) for k in first}
+        if isinstance(first, list) and first and isinstance(first[0], dict):
+            return [go([it[i] for it in items]) for i in range(len(first))]
+        if isinstance(first, (int, float)) and not isinstance(first, bool):
+            t = torch.tensor([float(it) for it in items], dtype=torch.float64)
+            return [t.mean().item(), (t.std(unbiased=False).item() if len(items) > 1 else 0.0)]
+        return first
+    return {k: (go([m[k] for m in per_seed]) if k in ("start", "arms", "seconds") else v) for k, v in per_seed[0].items()}
+
+
+def summary(m, title, note=""):
+    """The week as tables: one per way of sleeping and per who is asked. A row is a morning, a column what was asked."""
+    kinds, order = m["kinds"], m["order"]
+    name = lambda k: "At home, nothing new" if k == "home" else FAMILY.get(k, k)
+    head = ["Morning", "Met the day before", "Home, first second", "Home, settled"] + [name(k) for k in kinds]
+    row = lambda tag, met, r: [tag, met, _cell(r["home"]["first"]), _cell(r["home"]["settled"])] + [_cell(r[k]["settled"]) for k in kinds]
+    md = [f"# {title}", ""] + ([note, ""] if note else [])
+    md += ["Scores are the gap between predicted and true acceleration in m/s², settled in the world asked about unless it says first second. Lower is better.",
+           f"The kinds are met in this order, one a day: {', '.join(name(k) for k in order)}. Each night is {m['night_steps']:,} steps.", ""]
+    md += ["## As trained, before the first night", "",
+           _table(head, [row("Looped core", "", m["start"]["core"]), row("Fast weights, RLS", "", m["start"]["partner"]),
+                         row("The pair", "", m["start"]["pair"])]), ""]
+    for arm, rows in m["arms"].items():
+        for who, what in (("core", "The looped core alone"), ("pair", "The pair")):
+            md += [f"## {what}, {ARMS.get(arm, arm)}", "",
+                   _table(head, [row("as trained", "", m["start"][who])] + [row(str(n + 1), name(r["met"]), r[who]) for n, r in enumerate(rows)]), ""]
+    return "\n".join(md)
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--models", required=True, help="folder with the trained models of a rung-0 run (looped-3.pt, fast-rls.pt)")
+    ap.add_argument("--preset", default="quick", choices=list(PRESETS))
+    ap.add_argument("--device", default="cuda" if torch.cuda.is_available() else "cpu")
+    ap.add_argument("--out", default=None, help="output folder (default runs/rung0-week-<preset>)")
+    ap.add_argument("--seed", type=int, default=0, help="the seed the models were trained with: it sets the home flights and the test worlds")
+    ap.add_argument("--arms", default=",".join(DEFAULT_ARMS), help="ways of sleeping to run, out of: " + ", ".join(ARMS))
+    ap.add_argument("--order", default=None, help="comma-separated kinds, one per day (default: " + ",".join(get_rung(0).week_kinds) + ")")
+    ap.add_argument("--night-steps", type=int, default=None, help="override the steps of every night")
+    ap.add_argument("--core", default="looped-3")
+    args = ap.parse_args()
+
+    rung = get_rung(0)
+    cfg = copy.deepcopy(PRESETS[args.preset])
+    if args.night_steps is not None:
+        cfg["night_steps"] = args.night_steps
+    out = args.out or os.path.join("runs", f"rung0-week-{args.preset}")
+    os.makedirs(out, exist_ok=True)
+    logf = open(os.path.join(out, "log.txt"), "a")
+
+    def log(msg):
+        print(msg, flush=True); logf.write(msg + "\n"); logf.flush()
+
+    def save(m):            # the week so far, for pod/export_week.py --partial: nothing is lost if the run is cut short
+        json.dump(m, open(os.path.join(out, "partial.tmp"), "w"))
+        os.replace(os.path.join(out, "partial.tmp"), os.path.join(out, "partial.json"))
+
+    log(f"week on {rung.name} | preset {args.preset} | device {args.device} | torch {torch.__version__} | seed {args.seed} | models {args.models}")
+    t0 = time.time()
+    m = week(cfg, rung, args.device, args.seed, args.models, log, arms=tuple(a for a in args.arms.split(",") if a),
+             order=args.order.split(",") if args.order else None, core=args.core, save=save)
+    json.dump(m, open(os.path.join(out, "metrics.json"), "w"))
+    os.remove(os.path.join(out, "partial.json"))
+    open(os.path.join(out, "summary.md"), "w").write(summary(m, f"A week on {rung.name}, {args.preset} preset, seed {args.seed}", cfg["note"]))
+    log(f"done in {time.time() - t0:.0f}s. Results in {out}/summary.md")
+
+
+if __name__ == "__main__":
+    main()

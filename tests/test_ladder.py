@@ -290,6 +290,121 @@ def slow_every_rung_runs_end_to_end():
         summary(aggregate([{k: v for k, v in m.items() if k not in ("train", "sizes", "finetune_lr", "rung", "family")}] * 2), "agg")
 
 
+def test_week_kinds_are_the_formula():
+    import math
+    P = torch.tensor([[20.0, 0.5, 0.0, -9.8, 0.0, 0.0, 0.5, 1.2, 0.4]] * 2, device=DEV)      # crooked by 0.5 rad, in an eddy, with thrust fade
+    w = R0.world(2, DEV, make_gen(0, DEV), P)
+    w.p, w.v = torch.tensor([[1.0, 2.0]] * 2, device=DEV), torch.tensor([[0.5, -1.0]] * 2, device=DEV)
+    a = w.accel(torch.tensor([[0.3, 0.4]] * 2, device=DEV))[0]
+    c, s, k, e = math.cos(0.5), math.sin(0.5), 20 * (1 - 0.4 * 0.5), 1.2 / (1 + 5 / 36)
+    want = torch.tensor([k * (0.3 * c - 0.4 * s) - 0.25 - 2.0 * e, k * (0.3 * s + 0.4 * c) + 0.5 - 9.8 + 1.0 * e], device=DEV)
+    assert torch.allclose(a, want, atol=1e-4), (a, want)
+    plain = R0.world(2, DEV, make_gen(0, DEV), torch.cat([P[:, :6], torch.zeros(2, 3, device=DEV)], dim=-1))      # no twist, eddy or fade:
+    old = R0.world(2, DEV, make_gen(0, DEV), P[:, :6])                                                            # the older formula
+    plain.p, plain.v, old.p, old.v = w.p, w.v, w.p, w.v
+    u = torch.tensor([[0.3, 0.4]] * 2, device=DEV)
+    assert torch.allclose(plain.accel(u), old.accel(u), atol=1e-5)
+
+
+def test_week_kinds_leave_the_older_worlds_alone():
+    """The earlier results were measured on worlds drawn by this code. Adding kinds must not move them, nor what is drawn next."""
+    gold = {"train": 782.2819164991379, "wind": 876.1388057470322, "tether": 838.8422901034355, "thick": 736.445644646883, "wide": 820.337740778923}
+    after = {}
+    for fam in list(gold) + ["twist", "eddy", "fade"]:
+        g = make_gen(123, "cpu")
+        p = R0.sample(64, fam, g, "cpu")
+        after[fam] = torch.rand(3, generator=g)
+        if fam in gold:
+            assert tuple(p.shape) == (64, 6) and abs(p.double().sum().item() - gold[fam]) < 1e-3, fam
+        else:
+            assert tuple(p.shape) == (64, 9) and (p[:, 6:] != 0).sum(-1).eq(1).all(), fam      # one new hidden number each
+            assert p[:, 0].max() < 25 and torch.equal(after[fam], after["train"]), fam
+    r = T.test_extrapolate(Kalman(R0), 32, "cpu", 5000, R0)
+    got = [round(r[k][f], 4) for k in ("wind", "tether", "thick") for f in ("away_1s", "away_late", "back_1s")]
+    assert got == [0.9676, 0.0945, 1.1195, 1.2853, 0.5032, 1.0695, 1.2581, 0.5308, 2.0466], got
+
+
+def test_week_kinds_are_new_and_flyable():
+    B, note = 64, []
+    for i, kind in enumerate(R0.week_kinds):
+        g = make_gen(40 + i, DEV)
+        phases = [(R0.sample(B, "train", g, DEV), 100), (R0.sample(B, kind, g, DEV), 300)]
+        out = T.fly(Truth(R0), phases, B, DEV, 5 + i, R0)
+        assert out["err"].max() < 1e-3, kind                    # the truth reads the world's own formula
+        assert out["track"].max() < 60, kind                    # the pilot who knows nothing keeps the craft in hand
+        e = T.fly(Kalman(R0), phases, B, DEV, 5 + i, R0)["err"]
+        home, away = e[60:100].mean().item(), e[200:400].mean().item()
+        note.append(f"{kind} {away:.2f}")
+        assert kind == "wind" or away > 2.5 * home, (kind, home, away)      # a filter that knows the form of home must not fit a new kind (a crosswind it can)
+    return "Kalman, settled: " + ", ".join(note)
+
+
+def test_sleep_can_rehearse_earlier_days_or_nothing():
+    model, g, quiet = build("gru", R0).to(DEV), make_gen(3, DEV), (lambda s: None)
+    home, wind, twist = (tuple(t.cpu() for t in flights(R0, 16, 64, DEV, g, family=f)[:2]) for f in ("train", "wind", "twist"))
+    flat = lambda m: torch.cat([p.detach().flatten().cpu() for p in m.parameters()])
+    a = T.sleep(model, twist, home, 3, 8, DEV, 0, log=quiet)
+    again = T.sleep(model, twist, home, 3, 8, DEV, 0, log=quiet)
+    b = T.sleep(model, twist, home, 3, 8, DEV, 0, log=quiet, older=wind)
+    c = T.sleep(model, twist, None, 3, 8, DEV, 0, log=quiet)
+    assert torch.allclose(flat(a), flat(again), atol=1e-6)
+    assert not torch.equal(flat(a), flat(model)) and not torch.equal(flat(a), flat(b)) and not torch.equal(flat(a), flat(c))
+
+
+def test_week_tables():
+    from ladder import week as W
+    one = lambda v: {"home": {"first": v, "settled": v / 2}} | {k: {"first": v, "settled": v + i, "back": v} for i, k in enumerate(R0.week_kinds)}
+    m = {"rung": "rung0", "order": ["twist", "wind"], "kinds": list(R0.week_kinds), "night_steps": 2, "core": "looped-3", "partner": "fast-rls",
+         "start": {w: one(1.0) for w in ("core", "partner", "pair")}, "seconds": {"night": 1.0, "morning": 2.0},
+         "arms": {"replay": [{"met": "twist", "core": one(2.0), "pair": one(3.0)}, {"met": "wind", "core": one(4.0), "pair": one(5.0)}]}}
+    other = json.loads(json.dumps(m)); other["arms"]["replay"][1]["core"]["wind"]["settled"] = 6.0
+    agg = W.aggregate([m, other])
+    assert agg["arms"]["replay"][1]["core"]["wind"]["settled"] == [5.0, 1.0] and agg["arms"]["replay"][1]["met"] == "wind" and agg["order"] == ["twist", "wind"]
+    for metrics in (m, agg):
+        md = W.summary(metrics, "t")
+        assert "## The pair, sleeping with home and earlier days rehearsed" in md and "| 2 | Crosswind |" in md and "Crooked thruster" in md
+
+
+def slow_week_runs_end_to_end():
+    from ladder import week as W
+    folder = "/tmp/ladder_week_models"
+    os.makedirs(folder, exist_ok=True)
+    torch.manual_seed(0)
+    for name in ("looped-3", "fast-rls"):
+        torch.save(build(name, R0).state_dict(), os.path.join(folder, f"{name}.pt"))
+    cfg = dict(W.PRESETS["tiny"], eval_streams=4)
+    seen = []                                                              # what is saved as the week goes: the arms and nights so far
+    m = W.week(cfg, R0, DEV, 0, folder, lambda s: None, arms=("replay", "none", "rest"), order=("twist", "wind"),
+               save=lambda x: seen.append({a: len(r) for a, r in x["arms"].items()}))
+    assert seen == [{}, {"replay": 1}, {"replay": 2}, {"replay": 2, "none": 1}, {"replay": 2, "none": 2},
+                    {"replay": 2, "none": 2, "rest": 1}, {"replay": 2, "none": 2, "rest": 2}], seen
+    assert [r["met"] for r in m["arms"]["replay"]] == ["twist", "wind"] and set(m["start"]) == {"core", "partner", "pair"}
+    assert [r["met"] for r in m["arms"]["rest"]] == ["home", "home"]       # the control week meets nothing new
+    vals = [m["arms"][a][n][w][k]["settled"] for a in m["arms"] for n in range(2) for w in ("core", "pair") for k in ["home"] + list(R0.week_kinds)]
+    assert all(v == v and v < 100 for v in vals)
+    assert m["arms"]["replay"][0]["core"] != m["start"]["core"]            # a night changes the core
+    md = W.summary(W.aggregate([m, m]), "week")
+    assert "| 2 | Crosswind |" in md and "| 1 | At home, nothing new |" in md
+
+    # what the pod reads out while the week runs: the nights every seed has finished, whatever each has got to
+    import subprocess
+    run = "/tmp/ladder_week_run"
+    subprocess.run(["rm", "-rf", run]); os.makedirs(f"{run}/seed0"); os.makedirs(f"{run}/seed1")
+    short = json.loads(json.dumps(m)); short["arms"] = {"replay": m["arms"]["replay"][:2], "none": m["arms"]["none"][:1]}
+    json.dump(m, open(f"{run}/seed0/metrics.json", "w")); json.dump(short, open(f"{run}/seed1/partial.json", "w"))
+    here = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
+    out = subprocess.run([sys.executable, os.path.join(here, "pod", "export_week.py"), run, "--partial"], capture_output=True, text=True, check=True).stdout
+    rows = [line.split() for line in out.split("# first")[0].splitlines() if not line.startswith("#")]
+    tags = [" ".join(r[:2] if r[0] == "start" else r[:3]) for r in rows]
+    assert tags == ["start core", "start partner", "start pair", "replay 1 core", "replay 1 pair", "replay 2 core", "replay 2 pair",
+                    "none 1 core", "none 1 pair"], tags
+    assert all(len(r) == (2 if r[0] == "start" else 3) + 2 * (2 + len(R0.week_kinds)) for r in rows)
+    assert not os.path.exists(f"{run}/summary.md")                         # reading the week so far writes nothing
+    json.dump(m, open(f"{run}/seed1/metrics.json", "w"))
+    out = subprocess.run([sys.executable, os.path.join(here, "pod", "export_week.py"), run], capture_output=True, text=True, check=True).stdout
+    assert out.count("rest 2 pair") == 2 and os.path.exists(f"{run}/summary.md") and "seeds 2" in out.splitlines()[0]
+
+
 if __name__ == "__main__":
     import time
     names = [n for n in list(globals()) if n.startswith("test_") or (n.startswith("slow_") and "--slow" in sys.argv)]

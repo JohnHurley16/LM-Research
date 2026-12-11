@@ -15,6 +15,7 @@ All streams switch worlds on the same tick, so curves can be averaged across str
 from __future__ import annotations
 
 import copy
+import math
 import torch
 
 from .core import A_SCALE, DT, Rung, make_gen
@@ -120,18 +121,30 @@ def test_remember(learner, B, device, seed, rung, dwell=100, cycles=3):
     return res
 
 
+def extrapolate_one(learner, B, device, seed, rung, fam, i, keep=False):
+    """Home, then one kind of world never trained on, then home again. i picks the draw: the kind's place among the rung's unseen kinds.
+
+    With keep, also returns the sensed flight as two 128-tick slices per stream: one across the switch, one deep in the new world.
+    """
+    g = make_gen(seed + 303 + i, device)
+    home, away = rung.sample(B, "train", g, device), rung.sample(B, fam, g, device)
+    out = fly(learner, [(home, 100), (away, 200), (home, 100)], B, device, seed + 3 + i, rung, keep=keep)
+    e = out["err"]
+    res = {"away_1s": _f(e[100:120].mean()), "away_late": _f(e[200:300].mean()),
+           "back_1s": _f(e[300:320].mean()), "back_late": _f(e[340:400].mean()), "curve": _curve(e)}
+    if keep:
+        return res, [(out["X"][:, 86:214], out["Y"][:, 86:214]), (out["X"][:, 172:300], out["Y"][:, 172:300])]
+    return res
+
+
 def test_extrapolate(learner, B, device, seed, rung, keep=False):
     res, logs = {}, []
     for i, fam in enumerate(rung.families):
-        g = make_gen(seed + 303 + i, device)
-        home, away = rung.sample(B, "train", g, device), rung.sample(B, fam, g, device)
-        out = fly(learner, [(home, 100), (away, 200), (home, 100)], B, device, seed + 3 + i, rung, keep=keep)
-        e = out["err"]
-        res[fam] = {"away_1s": _f(e[100:120].mean()), "away_late": _f(e[200:300].mean()),
-                    "back_1s": _f(e[300:320].mean()), "back_late": _f(e[340:400].mean()), "curve": _curve(e)}
-        if keep:      # two 128-tick slices per stream: one across the switch, one deep in the new world
-            logs.append((out["X"][:, 86:214], out["Y"][:, 86:214]))
-            logs.append((out["X"][:, 172:300], out["Y"][:, 172:300]))
+        if keep:
+            res[fam], slices = extrapolate_one(learner, B, device, seed, rung, fam, i, keep=True)
+            logs += slices
+        else:
+            res[fam] = extrapolate_one(learner, B, device, seed, rung, fam, i)
     if keep:
         return res, (torch.cat([x for x, _ in logs]).cpu(), torch.cat([y for _, y in logs]).cpu())
     return res
@@ -173,11 +186,16 @@ def test_transfer(learner, B, device, seed, rung, world_fn):
     return res
 
 
-def sleep(learner, wake, replay, steps, batch, device, seed, lr=5e-4, log=print):
+def sleep(learner, wake, replay, steps, batch, device, seed, lr=5e-4, log=print, older=None, settle=False, share=0.5):
     """Consolidation. Returns a slept copy; the learner passed in is left as it was.
 
     The slow weights take gradient steps on the day's log, interleaved half and half with
     replay of older flights so that learning the new kind of world does not cost the old ones.
+
+    older = (X, Y), the logs of earlier days: half of the replay half is then drawn from them.
+    replay = None: nothing is rehearsed, and the whole batch is the day's log.
+    settle: the step size falls to a twentieth over the night, so that the night ends on small steps.
+    share: the part of each batch that is the day's log (a half unless said otherwise).
     """
     slept = copy.deepcopy(learner)
     for mod in slept.modules():      # a copied GRU's weights are scattered on a GPU: cuDNN would re-pack them at every call
@@ -186,16 +204,29 @@ def sleep(learner, wake, replay, steps, batch, device, seed, lr=5e-4, log=print)
     slept.train()
     opt = torch.optim.Adam(slept.parameters(), lr=lr)
     gen = torch.Generator().manual_seed(seed)
-    (Xw, Yw), (Xr, Yr) = wake, replay
-    half = max(1, batch // 2)
+    Xw, Yw = wake
+    half = max(1, batch // 2) if share == 0.5 else max(1, round(batch * share))
+    rest = half if share == 0.5 else max(1, batch - half)
+    n_old = rest // 2 if (older is not None and replay is not None) else 0
+    sched = torch.optim.lr_scheduler.LambdaLR(opt, lambda i: 0.05 + 0.95 * 0.5 * (1 + math.cos(math.pi * min(1.0, i / max(1, steps))))) if settle else None
     for i in range(steps):
-        iw = torch.randint(len(Xw), (half,), generator=gen)
-        ir = torch.randint(len(Xr), (half,), generator=gen)
-        X, Y = torch.cat([Xw[iw], Xr[ir]]).to(device), torch.cat([Yw[iw], Yr[ir]]).to(device)
+        if replay is None:
+            iw = torch.randint(len(Xw), (batch,), generator=gen)
+            X, Y = Xw[iw].to(device), Yw[iw].to(device)
+        else:
+            iw = torch.randint(len(Xw), (half,), generator=gen)
+            ir = torch.randint(len(replay[0]), (rest - n_old,), generator=gen)
+            Xs, Ys = [Xw[iw], replay[0][ir]], [Yw[iw], replay[1][ir]]
+            if n_old:
+                io = torch.randint(len(older[0]), (n_old,), generator=gen)
+                Xs.append(older[0][io]); Ys.append(older[1][io])
+            X, Y = torch.cat(Xs).to(device), torch.cat(Ys).to(device)
         loss = slept.R.loss(slept.unroll(X, Y), Y, slept.sc)
         opt.zero_grad(set_to_none=True); loss.backward()
         torch.nn.utils.clip_grad_norm_(slept.parameters(), 1.0)
         opt.step()
+        if sched is not None:
+            sched.step()
         if i % max(1, steps // 3) == 0 or i == steps - 1:
             log(f"  [sleep {learner.name}] step {i:>5}/{steps}  loss {loss.item():.4f}")
     slept.eval()

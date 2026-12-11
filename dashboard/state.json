@@ -1,7 +1,7 @@
 {
   "headline": "The latest test: the looped core and RLS side by side, with whichever has been more accurate lately doing the talking, make one learner with the looped core's scores at home (0.12 settled, 0.68 on a revisit) and RLS's on the two unseen forces (0.21 on crosswind and on tether, where the core alone has 0.82 and 0.69). It gives up 1% in the first second after a change. The pair picks between its members and does not add to them, and Step 3 still holds: a frozen model trained on the wider family needs no such help. From the three rung-0 steps: RLS fast weights survive their kill rule but are not confirmed, the Hebbian rule is not good enough, the looped core is the best single learner, and after a night of sleep RLS is the best on tether and thick water. Rung 0 has cost $16.64 so far.",
-  "pod": "None running. Two stopped RTX 5090 pods hold the trained models: the first one, and the copy RunPod made at 2:33 PM when the first could not get its GPU back.",
-  "job": "Nothing is running. The test of the combined learners ran from 2:35 to 3:04 PM on the moved pod and cost $0.88.",
+  "pod": "None running. One stopped RTX 5090 pod, ladder-rung0-migration, holds the trained models. The first pod, which could not get its GPU back, was deleted on the evening of December 10.",
+  "job": "Nothing is running. The week test (Step 10) is built and tried on CPU. Its run on the GPU waits for Jack's go.",
   "gpu_hours": 12.8,
   "steps": {
     "7-rung2-full": {
@@ -53,6 +53,10 @@
     "6-rung1-full": {
       "status": "Not started",
       "note": "Not approved yet: this is Jack's call. Rung 0 could only kill the idea. Here the same control counts: trained RLS has to beat its untrained twin clearly, and the looped core is now the model to beat."
+    },
+    "10-week": {
+      "status": "Not started",
+      "note": "Built and tried on CPU on December 10, with small models and one seed, which is not a result. There, each night taught its kind and rehearsal kept the earlier kinds (crosswind ends the week at 0.46 rehearsed, 0.82 not, from 0.76), but the week did not add up: home ended 50% worse. A week spent at home with nothing new cost nothing, so that cost belongs to the new kinds and not to sleeping. The full-size run waits for Jack's go: four ways of sleeping on Step 2's models, five seeds, about 1 hour 55 minutes on the RTX 5090, about $2.70."
     }
   },
   "runs": [

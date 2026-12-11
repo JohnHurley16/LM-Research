@@ -68,6 +68,7 @@ What kills it: if no fast-weight learner beats every frozen model on Remember or
     python -m ladder.evolve --rung 0 --init runs/rung0-full/seed0/models/fast-hebb.pt --gens 200 --device cuda
     python -m ladder.report runs/rung0-full                     # merge seeds that were run one at a time
     python -m ladder.pixels --steps 3000 --device cuda          # the watching track
+    python -m ladder.week --models runs/rung0-full/seed0/models --preset full --device cuda --out runs/rung0-week/seed0   # a week of days and nights
 
 Useful switches: `--reuse` (re-test with models already trained), `--train-steps N`, `--learners a,b,c`, `--family wide` (train on a wider family), `--pool N` (fly N training flights once instead of fresh ones every step).
 
@@ -93,6 +94,7 @@ Open `viewer/index.html`, choose **Recorded run**, then **Load a run file** and 
     ladder/train.py      one training loop      ladder/tests.py   the tests, sleep, the viewer trace
     ladder/report.py     summary tables         ladder/run.py     the command line
     ladder/pixels.py     the watching track: frames in, surprise out
+    ladder/week.py       a week of days and nights on rung 0: a new kind of world each day, sleep each night
     tests/test_ladder.py checks for every piece
     viewer/index.html    the single-file viewer, with three sample traces beside it
     sample_run/          output of one quick-preset run on rung 0, with its models, and the summaries of the other small runs (small-*.md)

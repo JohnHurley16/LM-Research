@@ -11,6 +11,14 @@ u is the thrust command (a vector inside the unit disc). The six hidden numbers 
 (acceleration at full thrust), beta (linear drag), g = (gx, gy) (a steady pull), kappa (a
 tether to the origin) and cq (quadratic drag). Training worlds vary only alpha, beta and gy.
 
+Three more kinds of world were added for the week test (week.py). They carry three more hidden
+numbers, and a world of the older kinds does not have them at all:
+
+    twist   theta: the thrust acts through a rotation by this angle (a crooked thruster)
+    eddy    swirl: a current that circles the origin and pushes across the line to it. The push grows
+            with distance up to EDDY_RADIUS and fades beyond: swirl * (-py, px) / (1 + |p|^2 / EDDY_RADIUS^2)
+    fade    fade: thrust falls short at high commands: u is scaled by 1 - fade * |u|
+
 Sensors: noisy position and velocity, and after each tick a noisy reading of the acceleration.
 """
 from __future__ import annotations
@@ -23,6 +31,9 @@ from .core import A_SCALE, DT, Rung, clip_disc, register
 SIGMA_P, SIGMA_V, SIGMA_A = 0.01, 0.02, 0.3      # sensor noise: m, m/s, m/s^2
 P_SCALE, V_SCALE = 5.0, 5.0
 PARAM_KEYS = ("alpha", "beta", "gx", "gy", "kappa", "cq")
+EXTRA_KEYS = ("theta", "swirl", "fade")          # columns 6 to 8 of a world of the kinds added for the week test
+EDDY_RADIUS = 6.0                                # m: where an eddy pushes hardest (with half of swirl * EDDY_RADIUS)
+WEEK_KINDS = ("wind", "tether", "thick", "twist", "eddy", "fade")      # every kind never trained on; a kind's place here sets its test draw
 
 NAMED = {
     "earth":  dict(alpha=20.0, beta=0.5,  gx=0.0, gy=-9.8, kappa=0.0, cq=0.0),
@@ -34,12 +45,17 @@ NAMED = {
     "thick":  dict(alpha=20.0, beta=0.2,  gx=0.0, gy=-9.8, kappa=0.0, cq=0.6),
 }
 DISPLAY = {"earth": "Earth", "moon": "Moon", "deep": "Deep water", "wind": "Crosswind",
-           "heavy": "Heavy load", "tether": "Tether", "thick": "Thick water"}
+           "heavy": "Heavy load", "tether": "Tether", "thick": "Thick water",
+           "twist": "Crooked thruster", "eddy": "Eddy", "fade": "Thrust fade"}
 TRAIN_RANGES = dict(alpha=(8.0, 24.0), beta=(0.0, 3.0), gy=(-12.0, 0.0))
 
 
 def sample_family(B: int, family: str, gen, device) -> torch.Tensor:
-    """family: 'train', a held-out kind ('wind', 'tether', 'thick'), or 'wide' (train mixed with wind and tether)."""
+    """family: 'train', a held-out kind ('wind', 'tether', 'thick'; 'twist', 'eddy', 'fade'), or 'wide' (train mixed with wind and tether).
+
+    The three newer kinds return nine columns (EXTRA_KEYS after the six), everything else six. No family
+    draws more random numbers than before, so the worlds of the older tests are what they always were.
+    """
     r = torch.rand(B, 6, generator=gen, device=device)
     lo, hi = TRAIN_RANGES["alpha"]
     alpha = lo + (hi - lo) * r[:, 0]
@@ -60,6 +76,19 @@ def sample_family(B: int, family: str, gen, device) -> torch.Tensor:
         kind = torch.rand(B, generator=gen, device=device)
         gx = torch.where((kind >= 0.5) & (kind < 0.75), wind, gx)
         kappa = torch.where(kind >= 0.75, 0.5 + 0.7 * r[:, 5], kappa)
+    elif family in ("twist", "eddy", "fade"):
+        side = torch.where(r[:, 5] < 0.5, -1.0, 1.0)
+        theta, swirl, fade = (torch.zeros(B, device=device) for _ in range(3))
+        if family == "twist":     # thrust through a rotation of 15 to 35 degrees, either way: the command's two axes mix
+            theta = (0.26 + 0.35 * r[:, 4]) * side
+        elif family == "eddy":    # a circling current: a force across the line to the origin, 2.4 to 4.8 m/s^2 at its strongest
+            swirl = (0.8 + 0.8 * r[:, 4]) * side
+        else:                     # full thrust gives 45 to 70% of what the command asks: a new shape of force in u
+            fade = 0.3 + 0.25 * r[:, 4]
+            gy = 0.5 * gy         # a lighter pull, so that the weakened thrust still flies the craft with alpha in its usual range
+        pull = torch.sqrt(gx * gx + gy * gy) + 0.5 * EDDY_RADIUS * swirl.abs()
+        alpha = torch.maximum(alpha, (1.3 * pull + 3.0) / ((1.0 - fade) * torch.cos(theta)))      # still flyable by a pilot who does not know
+        return torch.stack([alpha, beta, gx, gy, kappa, cq, theta, swirl, fade], dim=-1)
     elif family != "train":
         raise ValueError(family)
     pull = torch.sqrt(gx * gx + gy * gy)
@@ -99,10 +128,18 @@ class World:
 
     def accel(self, u):
         """The true acceleration this tick for command u. Only the world and the truth reference may call this."""
-        al, be, gx, gy, ka, cq = self.params.unbind(-1)
+        al, be, gx, gy, ka, cq = self.params[:, :6].unbind(-1)
         speed = self.v.norm(dim=-1, keepdim=True)
-        return (al[:, None] * u - be[:, None] * self.v - cq[:, None] * speed * self.v
-                + torch.stack([gx, gy], dim=-1) - ka[:, None] * self.p)
+        if self.params.shape[-1] == 6:
+            return (al[:, None] * u - be[:, None] * self.v - cq[:, None] * speed * self.v
+                    + torch.stack([gx, gy], dim=-1) - ka[:, None] * self.p)
+        th, sw, fa = self.params[:, 6:9].unbind(-1)      # a world of the newer kinds: see EXTRA_KEYS
+        c, s = torch.cos(th)[:, None], torch.sin(th)[:, None]
+        thrust = torch.cat([c * u[:, :1] - s * u[:, 1:], s * u[:, :1] + c * u[:, 1:]], dim=-1) * (1.0 - fa[:, None] * u.norm(dim=-1, keepdim=True))
+        return (al[:, None] * thrust - be[:, None] * self.v - cq[:, None] * speed * self.v
+                + torch.stack([gx, gy], dim=-1) - ka[:, None] * self.p
+                + sw[:, None] * torch.stack([-self.p[:, 1], self.p[:, 0]], dim=-1)
+                / (1.0 + (self.p * self.p).sum(-1, keepdim=True) / EDDY_RADIUS ** 2))
 
     def step(self, u):
         a = self.accel(u)
@@ -155,6 +192,7 @@ class Rung0(Rung):
     obs_dim, act_dim, out_dim, in_dim = 4, 2, 2, 6
     scale = (A_SCALE, A_SCALE)
     families = ("wind", "tether", "thick")
+    week_kinds = WEEK_KINDS
     tour = ("earth", "moon", "earth", "deep", "moon", "wind", "earth", "heavy", "deep", "tether", "earth")
     named_worlds, display, param_keys = NAMED, DISPLAY, PARAM_KEYS
     kf = dict(prior=(16.0, 1.5, 0.0, -6.0), var=(25.0, 1.0, 16.0, 16.0), q=(1e-3, 1e-5, 1e-4, 1e-4),

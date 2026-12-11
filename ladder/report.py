@@ -18,7 +18,7 @@ LABELS = {
     "pid": "Model-free pilot",
 }
 FAMILY = {"wind": "Crosswind", "tether": "Tether", "thick": "Thick water", "skew": "Skewed thrust", "couple": "Thrust twists",
-          "ice": "Ice", "bouncy": "Bouncy walls"}
+          "ice": "Ice", "bouncy": "Bouncy walls", "twist": "Crooked thruster", "eddy": "Eddy", "fade": "Thrust fade"}
 
 
 def label(k):

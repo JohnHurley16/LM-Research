@@ -39,6 +39,10 @@
     {"step": 9, "id": "9-look", "title": "Look at it",
      "question": "Do the runs look right when replayed?",
      "reads": "Traces from the runs, in the Thruster World viewer.",
-     "kills": "Nothing."}
+     "kills": "Nothing."},
+    {"step": 10, "id": "10-week", "title": "A week of days and nights",
+     "question": "A new kind of world every day and sleep every night: does it add up over a week, or does each night cost what the earlier nights bought?",
+     "reads": "Every morning, the error at home and on each of six kinds of world, met or not, for the looped core alone and for the pair with RLS. Three ways of sleeping and a control week spent at home, five seeds.",
+     "kills": "With earlier days rehearsed, the looped core ends the week worse at home than RLS fast weights, or better than it started on fewer than four of the six kinds."}
   ]
 }

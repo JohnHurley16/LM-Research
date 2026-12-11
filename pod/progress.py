@@ -51,10 +51,38 @@ def timing():
     return {k: sum(v) / len(v) for k, v in ms.items()}
 
 
+def week_row(path, text, job, name, bench):
+    """One seed of a week of days and nights (ladder/week.py): nights done, out of the nights of every way of sleeping."""
+    plan = re.search(r"^plan nights:(\d+) steps:(\d+) arms:(\S+)", text, re.M)
+    nights, steps, arms = (int(plan.group(1)), int(plan.group(2)), plan.group(3).split(",")) if plan else (6, 1000, ["replay"])
+    total = nights * len(arms)
+    done = re.findall(r"^\S+ night \d+ \(\w+\)\s+pair .*\((\d+)s\)$", text, re.M)       # the line that ends a night and its morning
+    finished = bool(re.search(r"^done in ", text, re.M))
+    per = float(done[-1]) / len(done) if done else bench.get("looped-3", 0.3) * steps + 60          # seconds a night and its morning take
+    part = 0.0
+    tail = text[text.rfind(" pair "):] if done else text
+    now_at = re.findall(r"^\s+\[sleep \S+\] step\s+(\d+)/(\d+)", tail, re.M)
+    if now_at and not finished:
+        part = 0.85 * int(now_at[-1][0]) / max(1, int(now_at[-1][1]))
+    n = min(total, len(done) + part)
+    left = 0.0 if finished else max(20.0, per * (total - n))
+    if finished:
+        state, detail = "finished", "finished"
+    elif not plan or "as trained" not in text:
+        state, detail = "starting", "flying the six days and testing the learners as trained"
+    else:
+        k = min(total - 1, len(done))
+        state, detail = "sleep", f"night {k % nights + 1} of {nights}, way of sleeping {k // nights + 1} of {len(arms)} ({arms[k // nights]})"
+    return {"key": f"{job}-{name}", "kind": "seed", "job": job, "label": "Seed " + name.replace("seed", ""), "state": state, "detail": detail,
+            "progress": 100 if finished else round(100 * n / total), "eta": iso(now + left) if left else "", "left": left}
+
+
 def seed_row(path, bench):
     """One seed: what it is doing, how long it has left, and so how far along it is."""
     job, name = path.split(os.sep)[-3], path.split(os.sep)[-2]
     text = read(path)
+    if text.startswith("week on "):
+        return week_row(path, text, job, name, bench)
     plan = re.search(r"^plan (.*)$", text, re.M)
     steps = {k: int(v) for k, v in (p.split(":") for p in plan.group(1).split())} if plan else {}
     sleep_steps = steps.pop("sleep", 0)
@@ -144,10 +172,12 @@ def main():
            "cost": round(hours * PRICE, 2), "price": PRICE, "hours": round(hours, 2), "gpu": load, "updated": iso(now)}
     busy = [s for s in seeds if s["state"] != "finished"]
     if seeds and state in ("RUNNING", "DONE", "STOPPED"):
-        run["progress"] = round(sum(s["progress"] for s in seeds) / len(seeds))
+        jobs = {s["job"] for s in busy}                  # runs that finished on an earlier day are not part of today's progress
+        mine = [s for s in seeds if s["job"] in jobs] or seeds
+        run["progress"] = round(sum(s["progress"] for s in mine) / len(mine))
         if busy:
             left = max(s["left"] for s in busy)
-            run.update(state="Running", eta=iso(now + left), detail=f"{run['progress']}% done over {len(seeds)} seeds, about {span(left)} left")
+            run.update(state="Running", eta=iso(now + left), detail=f"{run['progress']}% done over {len(mine)} seeds, about {span(left)} left")
     note = read(os.path.join(L, "stop-note")).strip()    # when this pod is due to stop, where that was arranged by hand
     if note:
         run["detail"] = run["detail"].rstrip(".") + ". " + note
