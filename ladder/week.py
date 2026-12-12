@@ -104,7 +104,8 @@ def week(cfg, rung, device, seed, models, log, arms=DEFAULT_ARMS, order=None, co
     """One seed's week in every way of sleeping asked for. save(metrics so far) is called after the first morning and after every night.
 
     For a bank of experts: keep(name, expert) is called with every night's sleeper, so that a later run can ask the same bank again;
-    experts is a folder of sleepers kept that way, loaded instead of sleeping where it has the night's; choose overrides week.BANK."""
+    experts is a folder of sleepers kept that way, loaded instead of sleeping where it has the night's; choose overrides week.BANK.
+    With a rate in choose, every set of learners side by side is heard by weight (learners.Shared): the banks, and the pairs too."""
     order = list(order or rung.week_kinds)
     kinds = list(rung.week_kinds)
     B, s, began = cfg["eval_streams"], seed * 1000, time.time()
@@ -123,10 +124,17 @@ def week(cfg, rung, device, seed, models, log, arms=DEFAULT_ARMS, order=None, co
         log(f"{tag:<22} {who:<7} home {r['home']['first']:.2f}/{r['home']['settled']:.2f}  " + "  ".join(f"{k} {r[k]['settled']:.2f}" for k in kinds)
             + f"  ({time.time() - began:.0f}s)")
 
+    pick = dict(BANK, **(choose or {}))
+    if "rate" in pick:              # weights by evidence and a weighted mean (learners.Shared) instead of a window: the pair is then heard that way too
+        side = lambda members, name: Shared(members, name=name, rate=pick["rate"], heat=pick.get("heat", 1.0), soft=pick.get("soft", 1.0) > 0)
+        pair = lambda a: side([a, fast], f"{a.name}|{fast.name}")
+    else:
+        side = lambda members, name: Arbiter(members, name=name, watch=pick["watch"], margin=pick["margin"])
+        pair = lambda a: either(a, fast)
     t0 = time.time()
     m = {"rung": rung.name, "order": order, "kinds": kinds, "night_steps": cfg["night_steps"], "core": core, "partner": partner,
          "start": {"core": morning(cur0, B, device, s, rung, kinds), "partner": morning(fast, B, device, s, rung, kinds),
-                   "pair": morning(either(cur0, fast).to(device), B, device, s, rung, kinds)}, "arms": {}, "seconds": {}}
+                   "pair": morning(pair(cur0).to(device), B, device, s, rung, kinds)}, "arms": {}, "seconds": {}}
     for who in ("core", "partner", "pair"):
         show("as trained", who, m["start"][who])
     m["seconds"]["morning"] = (time.time() - t0) / 3
@@ -161,14 +169,9 @@ def week(cfg, rung, device, seed, models, log, arms=DEFAULT_ARMS, order=None, co
             m["seconds"].setdefault("night", time.time() - t0)
             if how["bank"]:      # nothing is overwritten: the sleeper joins the bank, and whoever has predicted best lately speaks
                 bank.append(cur)
-                pick = dict(BANK, **(choose or {}))
-                if "rate" in pick:                                # weights by evidence and a weighted mean (learners.Shared) instead of a window
-                    side = lambda members, name: Shared(members, name=name, rate=pick["rate"], heat=pick.get("heat", 1.0), soft=pick.get("soft", 1.0) > 0)
-                else:
-                    side = lambda members, name: Arbiter(members, name=name, watch=pick["watch"], margin=pick["margin"])
                 alone, beside = side(bank, "bank"), side(bank + [fast], "bank|" + fast.name)
             else:
-                alone, beside = cur, either(cur, fast)
+                alone, beside = cur, pair(cur)
             row = {"met": kind, "core": morning(alone.to(device), B, device, s, rung, kinds), "pair": morning(beside.to(device), B, device, s, rung, kinds)}
             rows.append(row)
             for who in ("core", "pair"):
