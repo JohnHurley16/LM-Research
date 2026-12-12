@@ -1,7 +1,7 @@
 {
-  "headline": "The latest test, Step 12: a bank of experts met the rule set before the run. Nothing is overwritten: every night a fresh copy of the core sleeps on the day's log and joins the bank, and by day whoever has predicted best lately speaks. After a week of six new kinds of world, five seeds: home 0.127 settled (the home-only specialist: 0.121), and it beats the single core trained on everything, with RLS, at home (0.165) and on five of the six kinds, level on the sixth. Still open: whether a single core with 7.9 times the weights does as well (training now), and the first second after a change, where the bank is 6 to 16% behind because it has to find its expert. Before that, Steps 10 and 11: one core pays a third at home for six more kinds, however it learns them. Rung 0 has cost $21.56 before tonight's run.",
+  "headline": "The latest tests, Steps 12 and 13: a bank of experts, and a bank that knows what it knows. Nothing is overwritten: every night a fresh copy of the core sleeps on the day's log and joins a bank, and by day the members follow the flight side by side. After a week of six new kinds of world, five seeds, heard by weight: home 0.117 settled, below the home-only specialist's 0.121, and better than the single core trained on everything (0.165) at home and on all six kinds. Both rules set before the runs are met. In a second week of the same six kinds, the bank, told nothing, called 59 of 60 days rightly new or known and stayed at seven members; experts that practise on the days they knew get better. Still open: whether a single core with 7.9 times the weights does as well (training ends about 10:40 PM), and the first second after a change, where the bank is behind because it has to find its expert. Rung 0 had cost $21.56 before tonight's run.",
   "pod": "The RTX 5090 pod ladder-rung0-migration has been running since 7:27 PM Eastern on December 11, at $1.39 an hour. It stops itself when its queue of jobs has been empty for a quarter of an hour, and at 11:25 PM at the latest ($5.56).",
-  "job": "Running on the pod since 7:28 PM on December 11. Done: Step 12's banks (the rule is met, see the headline), and the same banks heard by weight, which is better still: home 0.117 settled, below the specialist's 0.121, and every kind a little lower. Running now: the core with 7.9 times the weights, the size control of Step 12, about half trained; and Step 13, where in the first two nights of the second week the bank knew the day in all five seeds and added nothing. Expected end about 11:00 PM, about $4.85 in all, more than first said because the wider core trains slowly. The pod stops itself at 11:25 PM at the latest ($5.56). Budget for GPU runs set on December 11: $10.",
+  "job": "Running on the pod since 7:28 PM on December 11. Done: Step 12's banks, the same banks heard by weight, and Step 13's two weeks; all three are read and in the results. Still running: the core with 7.9 times the weights, the size control of Step 12, in its last eighth; then its morning questions. Expected end about 10:50 PM, about $4.70 in all. The pod stops itself at 11:25 PM at the latest ($5.56). Budget for GPU runs set on December 11: $10.",
   "gpu_hours": 16.4,
   "steps": {
     "7-rung2-full": {
@@ -75,9 +75,11 @@
       "verdict": "The bank meets the rule set before the run. After a week of six new kinds, with RLS: home 0.127 settled, 5% above the specialist's 0.121 where the single core trained on everything has 0.165; every kind stands where it stood the morning after its night; and it beats the core trained on everything, with RLS, at home and on five of the six kinds (by 19 to 50%), level on the sixth. Its weak point is the first second in a kind, 6 to 16% behind: it needs most of a second to find its expert. Not settled yet: whether a single core with 7.9 times the weights does as well."
     },
     "13-gate": {
-      "status": "Running",
-      "note": "Running on the pod since 8:48 PM on December 11, beside the wider core's training. So far, five seeds: all six days of the first week were called new (as seen beforehand), and the first two days of the second week, crooked thruster and thrust fade met again, were known to the expert of their kind in every seed: rho between -0.02 and 0.01, where new days have 0.15 to 1.00. The bank stays at seven members.",
-      "started": "2026-12-12T01:48:17+00:00"
+      "status": "Done",
+      "started": "2026-12-12T01:48:17+00:00",
+      "finished": "2026-12-12T03:23:00+00:00",
+      "verdict": "The bank knows which days are new to it: the rule set before the run is met. Over five seeds and twelve nights the gate was right on 59 of 60: every first meeting of a kind was called new, and 29 of 30 second meetings were called known, each by the expert of its kind. On the last morning the gated bank, seven members, is within 2% of the bank that grew to thirteen on every kind and ahead of it at home. The one miss is thick water in one seed, where the second day's sleeper was plainly better than the bank's own expert and was let in.",
+      "note": "Five seeds on the RTX 5090, 8:48 to 10:23 PM on December 11, beside the wider core's training. A day the bank has met gives rho of 0.00, to within 0.02; a new day gives 0.15 at the least. Practice, read as well: experts that sleep again on the days they knew gain 16% on the crooked thruster and 6% in the eddy, 2 to 4% on three more kinds, and lose nothing; the bank does not grow. The gate saves members, not nights: it still sleeps a sleeper every night to ask its question. Tables and reading: notes/2026-12-11-gate.md."
     }
   },
   "runs": [
@@ -376,6 +378,69 @@
         ]
       ],
       "note": "A new kind of world every day for six days. Nothing is overwritten: every night a fresh copy of the core as trained sleeps on the day's log and joins a bank of experts, and by day the core as trained, the experts and RLS follow the flight side by side and the one that has predicted best over the last second speaks. Shown here: where each learner stands on the last morning, at home and in each of the six kinds, settled unless it says first second. With RLS the bank is at 0.127 at home, 5% above the home-only specialist, and beats the single core trained on everything at home and on five of the six kinds, level on the sixth: the rule set before the run is met. In the first second in a kind it is 6 to 16% behind. The morning-by-morning tables are in notes/2026-12-11-bank.md."
+    },
+    {
+      "run": "gpu-rung0-fortnight",
+      "label": "Step 13: two weeks, and a bank that is not told which days are new, five seeds (GPU)",
+      "kind": "GPU result",
+      "rung": 0,
+      "seeds": 5,
+      "trained": "Step 2's models; a sleeper sleeps 1,000 steps on every day's log and joins the bank only if the day was new to it",
+      "when": "2026-12-11",
+      "week": "results/rung0-fortnight-rows-mornings-6-12.txt",
+      "picks": [
+        [
+          "week-start",
+          "Looped core, as trained on home alone",
+          "start",
+          0,
+          "core"
+        ],
+        [
+          "week-bank-gated",
+          "The gated bank after two weeks, without RLS (7 members)",
+          "bank-gated",
+          12,
+          "core"
+        ],
+        [
+          "week-rls",
+          "Fast weights, RLS, which never sleep",
+          "start",
+          0,
+          "partner"
+        ],
+        [
+          "week-pair-all",
+          "The core trained on everything, with RLS",
+          "start",
+          0,
+          "pair",
+          "results/rung0-all-week-rows.txt"
+        ],
+        [
+          "week-pair-every",
+          "The bank that grew every night, with RLS (13 members)",
+          "bank-pure",
+          12,
+          "pair"
+        ],
+        [
+          "week-pair-gated",
+          "The gated bank after two weeks, with RLS (7 members)",
+          "bank-gated",
+          12,
+          "pair"
+        ],
+        [
+          "week-pair-practise",
+          "The bank whose experts practise, with RLS (7 members)",
+          "bank-refine",
+          12,
+          "pair"
+        ]
+      ],
+      "note": "Two weeks: six kinds of world, then the same six again in another order, as new days. Every night a sleeper sleeps on the day's log; the bank is not told which days are new, and lets the sleeper in only if, on flights of the day held back from sleep, its own best member lacked more than a tenth of what the sleeper gained. Shown here: the last morning, at home and in each kind, settled unless it says first second. The gate was right on 59 of the 60 nights, and the gated bank, seven members, is within 2% of the bank that grew to thirteen and ahead of it at home. Experts that sleep again on the days they knew gain 16% on the crooked thruster and 6% in the eddy. Every night's gate is in notes/2026-12-11-gate.md."
     }
   ],
   "pixels": {
