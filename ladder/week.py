@@ -27,6 +27,8 @@ Ways of sleeping, each a week of its own from the same start:
              and home flights (half), and joins a bank of experts. Asked each morning: the core as trained and the experts side by
              side, whoever has predicted best lately speaking ("core"), and the same with the fast weights among them ("pair")
     bank-pure  as bank, with each expert sleeping on the day's log alone
+             A bank's sleepers are kept in OUT/experts. --experts loads them into a later run instead of sleeping, and --choose
+             sets how the bank chooses its speaker, so the same bank can be asked again in other ways at the price of the mornings
     settle   as replay, with the step size falling to a twentieth over each night
     even     as settle, with the batch in thirds: the day's log, home flights, earlier days
 
@@ -98,8 +100,11 @@ def day_log(rung, kind, B, device, s, draw=None):
     return torch.cat([x for x, _ in slices]).cpu(), torch.cat([y for _, y in slices]).cpu()
 
 
-def week(cfg, rung, device, seed, models, log, arms=DEFAULT_ARMS, order=None, core="looped-3", partner="fast-rls", save=None):
-    """One seed's week in every way of sleeping asked for. save(metrics so far) is called after the first morning and after every night."""
+def week(cfg, rung, device, seed, models, log, arms=DEFAULT_ARMS, order=None, core="looped-3", partner="fast-rls", save=None, keep=None, experts=None, choose=None):
+    """One seed's week in every way of sleeping asked for. save(metrics so far) is called after the first morning and after every night.
+
+    For a bank of experts: keep(name, expert) is called with every night's sleeper, so that a later run can ask the same bank again;
+    experts is a folder of sleepers kept that way, loaded instead of sleeping where it has the night's; choose overrides week.BANK."""
     order = list(order or rung.week_kinds)
     kinds = list(rung.week_kinds)
     B, s, began = cfg["eval_streams"], seed * 1000, time.time()
@@ -140,12 +145,22 @@ def week(cfg, rung, device, seed, models, log, arms=DEFAULT_ARMS, order=None, co
             elif how["older"] and n:
                 older = (torch.cat([d[0] for _, d in days[:n]]), torch.cat([d[1] for _, d in days[:n]]))
             t0 = time.time()
-            cur = T.sleep(cur0 if how["bank"] else cur, day, home if how["home"] else None, cfg["night_steps"], cfg["batch"], device, seed * 100 + n,
-                          log=log, older=older, settle=how["settle"], share=how["share"])
+            kept = os.path.join(experts, f"{arm}-{n + 1}-{kind}.pt") if experts and how["bank"] else None
+            if kept and os.path.exists(kept):                     # this night was slept in an earlier run: its sleeper is asked again
+                cur = copy.deepcopy(cur0)
+                cur.load_state_dict(torch.load(kept, map_location=device))
+                cur.eval()
+                log(f"  [kept {arm} night {n + 1}] {kept}")
+            else:
+                cur = T.sleep(cur0 if how["bank"] else cur, day, home if how["home"] else None, cfg["night_steps"], cfg["batch"], device, seed * 100 + n,
+                              log=log, older=older, settle=how["settle"], share=how["share"])
+                if keep and how["bank"]:
+                    keep(f"{arm}-{n + 1}-{kind}", cur)
             m["seconds"].setdefault("night", time.time() - t0)
             if how["bank"]:      # nothing is overwritten: the sleeper joins the bank, and whoever has predicted best lately speaks
                 bank.append(cur)
-                alone, beside = Arbiter(bank, name="bank", **BANK), Arbiter(bank + [fast], name="bank|" + fast.name, **BANK)
+                pick = dict(BANK, **(choose or {}))
+                alone, beside = Arbiter(bank, name="bank", **pick), Arbiter(bank + [fast], name="bank|" + fast.name, **pick)
             else:
                 alone, beside = cur, either(cur, fast)
             row = {"met": kind, "core": morning(alone.to(device), B, device, s, rung, kinds), "pair": morning(beside.to(device), B, device, s, rung, kinds)}
@@ -208,6 +223,8 @@ def main():
     ap.add_argument("--order", default=None, help="comma-separated kinds, one per day (default: " + ",".join(get_rung(0).week_kinds) + ")")
     ap.add_argument("--night-steps", type=int, default=None, help="override the steps of every night")
     ap.add_argument("--core", default="looped-3")
+    ap.add_argument("--experts", default=None, help="a bank's sleepers kept by an earlier run (its OUT/experts): they are loaded instead of sleeping")
+    ap.add_argument("--choose", default="", help="how a bank chooses its speaker, as name=number pairs for learners.Arbiter, e.g. watch=10,margin=0.05")
     args = ap.parse_args()
 
     rung = get_rung(0)
@@ -227,8 +244,15 @@ def main():
 
     log(f"week on {rung.name} | preset {args.preset} | device {args.device} | torch {torch.__version__} | seed {args.seed} | models {args.models}")
     t0 = time.time()
+    def keep(name, expert):            # a bank's sleepers, so that the same bank can be asked again without sleeping (--experts)
+        os.makedirs(os.path.join(out, "experts"), exist_ok=True)
+        torch.save(expert.state_dict(), os.path.join(out, "experts", name + ".pt"))
+
+    choose = {k: float(v) for k, v in (p.split("=") for p in args.choose.split(",") if p)}
+    if choose:
+        log(f"a bank chooses its speaker with {choose} over {BANK}")
     m = week(cfg, rung, args.device, args.seed, args.models, log, arms=tuple(a for a in args.arms.split(",") if a),
-             order=args.order.split(",") if args.order else None, core=args.core, save=save)
+             order=args.order.split(",") if args.order else None, core=args.core, save=save, keep=keep, experts=args.experts, choose=choose)
     json.dump(m, open(os.path.join(out, "metrics.json"), "w"))
     os.remove(os.path.join(out, "partial.json"))
     open(os.path.join(out, "summary.md"), "w").write(summary(m, f"A week on {rung.name}, {args.preset} preset, seed {args.seed}", cfg["note"]))

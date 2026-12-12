@@ -444,11 +444,22 @@ def slow_week_runs_end_to_end():
     # a bank of experts: every night a fresh copy of the core as trained sleeps, and nothing is overwritten
     slept, real = [], W.T.sleep
     W.T.sleep = lambda learner, *a, **k: (slept.append(id(learner)), real(learner, *a, **k))[1]
+    kept = "/tmp/ladder_week_experts"
+    os.makedirs(kept, exist_ok=True)
+    for f in os.listdir(kept):
+        os.remove(os.path.join(kept, f))
     try:
-        bk = W.week(cfg, R0, DEV, 0, folder, lambda s: None, arms=("bank-pure", "bank"), order=("twist", "wind"))
+        bk = W.week(cfg, R0, DEV, 0, folder, lambda s: None, arms=("bank-pure", "bank"), order=("twist", "wind"),
+                    keep=lambda name, expert: torch.save(expert.state_dict(), os.path.join(kept, name + ".pt")))
+        n = len(slept)             # the sleepers were kept: a later run loads them instead of sleeping, and asks the same bank
+        again = W.week(cfg, R0, DEV, 0, folder, lambda s: None, arms=("bank-pure",), order=("twist", "wind"), experts=kept)
+        other = W.week(cfg, R0, DEV, 0, folder, lambda s: None, arms=("bank-pure",), order=("twist", "wind"), experts=kept, choose=dict(watch=2.0, margin=0.5))
+        assert len(slept) == n
     finally:
         W.T.sleep = real
     assert len(slept) == 4 and len(set(slept)) == 1                        # the same core as trained every night, in both banks
+    assert sorted(os.listdir(kept)) == ["bank-1-twist.pt", "bank-2-wind.pt", "bank-pure-1-twist.pt", "bank-pure-2-wind.pt"]
+    assert again["arms"]["bank-pure"] == bk["arms"]["bank-pure"] and other["arms"]["bank-pure"] != bk["arms"]["bank-pure"]
     assert [r["met"] for r in bk["arms"]["bank-pure"]] == ["twist", "wind"] and bk["start"] == m["start"]
     assert bk["arms"]["bank-pure"][0]["core"] != m["arms"]["none"][0]["core"]      # the first expert beside the core as trained is not the expert alone
     assert bk["arms"]["bank"][0]["core"] != bk["arms"]["bank-pure"][0]["core"]     # experts that rehearsed home are other experts
