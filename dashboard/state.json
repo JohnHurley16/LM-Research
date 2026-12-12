@@ -1,7 +1,7 @@
 {
   "headline": "The latest test, Step 11: sleep was not the fault in Step 10. A core that slept through a week of six new kinds of world and then rested six nights ends within 7% of a core trained on everything from the start (0.169 against 0.164 settled at home), ahead of RLS at home again and better than RLS on four of the six kinds. What is left is the price of knowing six more kinds: a third at home against the specialist's 0.121, whether they are learned at once or night by night. Step 10 had failed its rule because the week was still settling. Before that: the looped core and RLS side by side make one learner with the core's scores at home and RLS's on unseen forces. Rung 0 has cost $21.56 so far.",
-  "pod": "None running. The stopped RTX 5090 pod ladder-rung0-migration holds the trained models. It stopped itself at 1:55 AM on December 11, when Step 11 had been read out.",
-  "job": "Nothing is running. Step 11 ran from 12:03 to 1:55 AM on December 11 and cost $2.59.",
+  "pod": "The RTX 5090 pod ladder-rung0-migration has been running since 7:27 PM Eastern on December 11, at $1.39 an hour. It stops itself when its queue of jobs has been empty for a quarter of an hour, and at 11:25 PM at the latest ($5.56).",
+  "job": "Step 12 is running since 7:28 PM on December 11: a week with a bank of experts on five seeds, and beside it two wider cores trained on everything, three seeds each. Expected to take about two and a half hours, about $3.50. Live progress is in the section above. Budget for GPU runs set on December 11: $10.",
   "gpu_hours": 16.4,
   "steps": {
     "7-rung2-full": {
@@ -69,8 +69,9 @@
       "note": "Five seeds a run, ten processes side by side on the RTX 5090, 12:03 to 1:55 AM on December 11, 112 minutes, $2.59. The longer sleep repeats Step 10's six nights to the last digit. Most of what rest gives comes the first night (home 0.248 to 0.183); the five after it add 0.014. In the first second in a kind, the core trained on everything and the rested core both beat RLS on all six. What the remaining price at home is made of is not settled: size, length of training, or what any learner owes for being open to more kinds. A core twice as wide, or trained twice as long, on everything would split these. Numbers: results/rung0-long-rows.txt, results/rung0-all-week-rows.txt, results/rung0-all-rows.txt; the reading: notes/2026-12-11-ceiling.md."
     },
     "12-bank": {
-      "status": "Not started",
-      "note": "Built and tried on CPU on the evening of December 11 (small models, one seed, not a result): with a bank of experts home did not move all week (0.27 settled every morning, where the single sleeping core went from 0.26 to 0.39), and each kind, once learned, stayed. The full-size run is the first against the $10 Jack set for GPU runs that evening: about two and a half hours, about $3.50."
+      "status": "Running",
+      "note": "Running on the RTX 5090 since 7:28 PM on December 11: eleven processes side by side. First the bank whose experts sleep on the day's log alone, six nights; then the bank whose experts rehearse home; meanwhile the two wider cores train on everything for 20,000 steps and are then asked the morning questions. On the small CPU models (one seed, not a result) a bank kept home where it was all week (0.27 settled every morning, where the single sleeping core went from 0.26 to 0.39), and each kind, once learned, stayed.",
+      "started": "2026-12-12T00:27:56+00:00"
     }
   },
   "runs": [
