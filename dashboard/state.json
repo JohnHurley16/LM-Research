@@ -1,7 +1,7 @@
 {
   "headline": "The latest test, Step 12: a bank of experts met the rule set before the run. Nothing is overwritten: every night a fresh copy of the core sleeps on the day's log and joins the bank, and by day whoever has predicted best lately speaks. After a week of six new kinds of world, five seeds: home 0.127 settled (the home-only specialist: 0.121), and it beats the single core trained on everything, with RLS, at home (0.165) and on five of the six kinds, level on the sixth. Still open: whether a single core with 7.9 times the weights does as well (training now), and the first second after a change, where the bank is 6 to 16% behind because it has to find its expert. Before that, Steps 10 and 11: one core pays a third at home for six more kinds, however it learns them. Rung 0 has cost $21.56 before tonight's run.",
   "pod": "The RTX 5090 pod ladder-rung0-migration has been running since 7:27 PM Eastern on December 11, at $1.39 an hour. It stops itself when its queue of jobs has been empty for a quarter of an hour, and at 11:25 PM at the latest ($5.56).",
-  "job": "Running on the pod since 7:28 PM on December 11. Done: the two banks' weeks of Step 12 (the rule is met, see the headline). Running now: the core with 7.9 times the weights, the size control of Step 12; the banks heard by weight; and Step 13, two weeks in which the bank is not told which days are new. Expected end about 10:45 PM, about $4.60 in all, more than first said because the wider core trains slowly. The pod stops itself at 11:25 PM at the latest ($5.56). Budget for GPU runs set on December 11: $10.",
+  "job": "Running on the pod since 7:28 PM on December 11. Done: Step 12's banks (the rule is met, see the headline), and the same banks heard by weight, which is better still: home 0.117 settled, below the specialist's 0.121, and every kind a little lower. Running now: the core with 7.9 times the weights, the size control of Step 12, about half trained; and Step 13, where in the first two nights of the second week the bank knew the day in all five seeds and added nothing. Expected end about 11:00 PM, about $4.85 in all, more than first said because the wider core trains slowly. The pod stops itself at 11:25 PM at the latest ($5.56). Budget for GPU runs set on December 11: $10.",
   "gpu_hours": 16.4,
   "steps": {
     "7-rung2-full": {
@@ -76,7 +76,7 @@
     },
     "13-gate": {
       "status": "Running",
-      "note": "Running on the pod since 8:48 PM on December 11, beside the wider core's training. On the small CPU models (one seed, not a result) the gate was right on all twelve nights: every first meeting was called new, every second meeting was known to the expert of its kind, and the bank stayed at seven members. The first week at full size was seen beforehand on Step 12's sleepers and will be called rightly; the test is the second week.",
+      "note": "Running on the pod since 8:48 PM on December 11, beside the wider core's training. So far, five seeds: all six days of the first week were called new (as seen beforehand), and the first two days of the second week, crooked thruster and thrust fade met again, were known to the expert of their kind in every seed: rho between -0.02 and 0.01, where new days have 0.15 to 1.00. The bank stays at seven members.",
       "started": "2026-12-12T01:48:17+00:00"
     }
   },
