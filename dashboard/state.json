@@ -1,7 +1,7 @@
 {
-  "headline": "The latest test, Step 11: sleep was not the fault in Step 10. A core that slept through a week of six new kinds of world and then rested six nights ends within 7% of a core trained on everything from the start (0.169 against 0.164 settled at home), ahead of RLS at home again and better than RLS on four of the six kinds. What is left is the price of knowing six more kinds: a third at home against the specialist's 0.121, whether they are learned at once or night by night. Step 10 had failed its rule because the week was still settling. Before that: the looped core and RLS side by side make one learner with the core's scores at home and RLS's on unseen forces. Rung 0 has cost $21.56 so far.",
+  "headline": "The latest test, Step 12: a bank of experts met the rule set before the run. Nothing is overwritten: every night a fresh copy of the core sleeps on the day's log and joins the bank, and by day whoever has predicted best lately speaks. After a week of six new kinds of world, five seeds: home 0.127 settled (the home-only specialist: 0.121), and it beats the single core trained on everything, with RLS, at home (0.165) and on five of the six kinds, level on the sixth. Still open: whether a single core with 7.9 times the weights does as well (training now), and the first second after a change, where the bank is 6 to 16% behind because it has to find its expert. Before that, Steps 10 and 11: one core pays a third at home for six more kinds, however it learns them. Rung 0 has cost $21.56 before tonight's run.",
   "pod": "The RTX 5090 pod ladder-rung0-migration has been running since 7:27 PM Eastern on December 11, at $1.39 an hour. It stops itself when its queue of jobs has been empty for a quarter of an hour, and at 11:25 PM at the latest ($5.56).",
-  "job": "Step 12 is running since 7:28 PM on December 11: a week with a bank of experts on five seeds, and beside it two wider cores trained on everything, three seeds each. Expected to take about two and a half hours, about $3.50. Live progress is in the section above. Budget for GPU runs set on December 11: $10.",
+  "job": "Step 12 is running since 7:28 PM on December 11. The first bank's week is in and meets the rule (see the headline). Still running: the bank whose experts rehearse home, and the core with 7.9 times the weights trained on everything (the smaller control was stopped at 7:55 PM to keep the price). Queued on the same pod: the banks heard by weight, and Step 13, two weeks in which the bank is not told which days are new. Expected end about 10:20 PM, about $4.00 in all. Budget for GPU runs set on December 11: $10.",
   "gpu_hours": 16.4,
   "steps": {
     "7-rung2-full": {
@@ -70,8 +70,12 @@
     },
     "12-bank": {
       "status": "Running",
-      "note": "Running on the RTX 5090 since 7:28 PM on December 11: eleven processes side by side. First the bank whose experts sleep on the day's log alone, six nights; then the bank whose experts rehearse home; meanwhile the two wider cores train on everything for 20,000 steps and are then asked the morning questions. On the small CPU models (one seed, not a result) a bank kept home where it was all week (0.27 settled every morning, where the single sleeping core went from 0.26 to 0.39), and each kind, once learned, stayed.",
+      "note": "Running on the RTX 5090 since 7:28 PM on December 11. The bank whose experts sleep on the day's log alone is in, five seeds: on the last morning, with RLS, home 0.127 settled, crosswind 0.138, tether 0.155, thick water 0.217, crooked thruster 0.219, eddy 0.209, thrust fade 0.171. Every kind holds from the morning after its night. Against the core trained on everything with RLS it wins at home and on five kinds and loses on none. In the first second in a kind it is behind on five. Still running: the bank whose experts rehearse home, and the core with 7.9 times the weights. The core with 3.6 times the weights was stopped 27 minutes in: the wider cores train about three times slower than expected, and Step 12's rule uses the 7.9 one.",
       "started": "2026-12-12T00:27:56+00:00"
+    },
+    "13-gate": {
+      "status": "Waiting",
+      "note": "Built, tried on CPU and pushed on the evening of December 11; it starts on the pod when Step 12's banks are done, about 9 PM. On the small CPU models (one seed, not a result) the gate was right on all twelve nights: every first meeting was called new, every second meeting was known to the expert of its kind, and the bank stayed at seven members."
     }
   },
   "runs": [
