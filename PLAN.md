@@ -316,6 +316,8 @@ Plumbing runs: one seed, a few hundred to 1,500 training steps, 96 streams. They
 
 ## Known gaps
 
+- **After Steps 12 and 13 (December 11).** A bank of experts learns a kind a night and forgets nothing, tells by itself which days are new, and gets better with practice; both rules set before the runs were met. The size control went against it: one core with the weights of the bank's seven, trained on everything at once, is better at home, on four of six kinds and in every first second. Open after that: whether a bank can be folded back into one core without being shown everything at once; the first second in a kind, where the bank loses 10 to 30% finding its expert; a gate that does not have to sleep a sleeper every night to ask its question; days that mix kinds; and experts that change only a part of the core (on the small CPU models a new head alone got a third to two thirds of the way). The 3.6-times core of Step 12 was stopped early and has not been run.
+
 - `cuda` has never been run, and the full preset has never been timed (steps 0 and 1).
 - The unroll of the fast-weight learners and the looped core is a Python loop over the ticks of a flight. It is the likely time sink on a GPU and the first thing to compile or vectorise if step 1 comes back slow.
 - The bank's thresholds are set by hand and fit the Kalman filter better than the fast-weight learners. On rung 2 every bank takes impacts for changes of world.
