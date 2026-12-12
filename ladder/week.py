@@ -27,6 +27,11 @@ Ways of sleeping, each a week of its own from the same start:
              and home flights (half), and joins a bank of experts. Asked each morning: the core as trained and the experts side by
              side, whoever has predicted best lately speaking ("core"), and the same with the fast weights among them ("pair")
     bank-pure  as bank, with each expert sleeping on the day's log alone
+    bank-gated  as bank-pure, but the night's sleeper joins the bank only if the day was new to the bank. The bank is not told:
+             it holds back some of the day's flights from sleep (a probe), and on them asks how much of what the night's
+             sleeper gained over the core as trained the bank's best member already had (see gate). A day it knew adds nothing
+    bank-refine  as bank-gated, and on a day the bank knew, the member that knew it best sleeps on the day's log and is
+             replaced by its slept self if that is plainly better on the probe: practice, without growth
              A bank's sleepers are kept in OUT/experts. --experts loads them into a later run instead of sleeping, and --choose
              sets how the bank chooses its speaker, so the same bank can be asked again in other ways at the price of the mornings
     settle   as replay, with the step size falling to a twentieth over each night
@@ -52,10 +57,10 @@ from .learners import Arbiter, Shared, Truth, build, either
 from .report import FAMILY, _table
 
 PRESETS = {
-    "quick": dict(batch=96, flight=128, eval_streams=96, night_steps=200, replay=768,
+    "quick": dict(batch=96, flight=128, eval_streams=96, night_steps=200, replay=768, probe=96,
                   note="Quick preset: 96 streams and 200 steps a night, one seed. It shows the week running. It is not a result."),
-    "full": dict(batch=512, flight=128, eval_streams=2048, night_steps=1000, replay=4096, note="Full preset."),
-    "tiny": dict(batch=16, flight=128, eval_streams=8, night_steps=2, replay=32,
+    "full": dict(batch=512, flight=128, eval_streams=2048, night_steps=1000, replay=4096, probe=256, note="Full preset."),
+    "tiny": dict(batch=16, flight=128, eval_streams=8, night_steps=2, replay=32, probe=8,
                  note="Tiny preset: a smoke test, two steps a night. The numbers mean nothing."),
 }
 ARMS = {"replay": "sleeping with home and earlier days rehearsed",
@@ -65,13 +70,17 @@ ARMS = {"replay": "sleeping with home and earlier days rehearsed",
         "long": "sleeping with home and earlier days rehearsed, then six nights more with nothing new and the whole week rehearsed",
         "bank": "a bank of experts: each night a fresh copy of the core as trained sleeps on the day's log and home flights, and nothing is overwritten",
         "bank-pure": "a bank of experts, each slept on its day's log alone",
+        "bank-gated": "a bank of experts that grows only when a day is new to it",
+        "bank-refine": "a bank of experts that grows only when a day is new to it, and whose experts sleep again on the days they knew",
         "settle": "sleeping with home and earlier days rehearsed, on a falling step size",
         "even": "sleeping on thirds of the day, home and earlier days, on a falling step size"}
 HOW = {"replay": dict(), "home": dict(older=False), "none": dict(older=False, home=False), "rest": dict(rest=True), "long": dict(more=6),
        "bank": dict(bank=True, older=False), "bank-pure": dict(bank=True, older=False, home=False),
+       "bank-gated": dict(bank=True, older=False, home=False, gated=True), "bank-refine": dict(bank=True, older=False, home=False, gated=True, refine=True),
        "settle": dict(settle=True), "even": dict(settle=True, share=1 / 3)}
 DEFAULT_ARMS = ("replay", "none", "rest", "home")       # in the order they matter, should the clock run out
 BANK = dict(watch=20.0, margin=0.0)                     # how a bank of experts chooses its speaker (learners.Arbiter): the best record over the last second, no margin
+GATE = dict(rho=0.1, z=4.0)                             # a day is new to a gated bank if the bank lacked more than this share of what the night's sleeper gained, plainly
 
 
 def load(name, rung, folder, device):
@@ -100,6 +109,43 @@ def day_log(rung, kind, B, device, s, draw=None):
     return torch.cat([x for x, _ in slices]).cpu(), torch.cat([y for _, y in slices]).cpu()
 
 
+@torch.no_grad()
+def _stream_errors(model, flight, device, n=512):
+    """Each sequence's mean squared error against the readings, teacher-forced as in sleep, in the loss's units."""
+    X, Y = flight
+    out = []
+    for i in range(0, len(X), n):
+        x, y = X[i:i + n].to(device), Y[i:i + n].to(device)
+        z = (model.unroll(x, y) - y) / model.sc
+        out.append((z * z).mean(dim=(1, 2)))
+    return torch.cat(out)
+
+
+def gate(bank, sleeper, probe, device):
+    """Was the day new to the bank? Asked on a probe: flights of the same day that the night's sleeper did not sleep on.
+
+    Every member's squared error against the readings holds the sensors' noise, which is most of it. The noise is the same
+    for all of them on the same flights, so differences between members are free of it. Two differences, stream by stream:
+
+        worth    what the sleeper gained over the core as trained: what a night's sleep was worth today
+        lacks    what the sleeper gained over the bank's best member on the probe: what the bank did not have
+
+    rho = lacks / worth is near 0 if the bank already knew the day and near 1 if it knew nothing of it. z says how plain
+    the lack is: on how many of the probe's streams the sleeper was the better of the two, as a count of standard deviations
+    above half of them (a count of streams, because one wild stream can swamp a mean). Returns them with the best member's index."""
+    sq = [_stream_errors(m, probe, device) for m in bank]
+    c = _stream_errors(sleeper, probe, device)
+    best = min(range(len(bank)), key=lambda i: float(sq[i].mean()))
+    worth, lacks = sq[0] - c, sq[best] - c
+    w, l = float(worth.mean()), float(lacks.mean())
+    return {"best": best, "worth": w, "lacks": l, "rho": l / w if w > 0 else 0.0, "z": _plain(lacks), "errors": sq}
+
+
+def _plain(d):
+    """On how many streams d is above zero, as standard deviations above half of them. All streams: the square root of their number."""
+    return (float((d > 0).float().mean()) - 0.5) * 2.0 * len(d) ** 0.5
+
+
 def week(cfg, rung, device, seed, models, log, arms=DEFAULT_ARMS, order=None, core="looped-3", partner="fast-rls", save=None, keep=None, experts=None, choose=None):
     """One seed's week in every way of sleeping asked for. save(metrics so far) is called after the first morning and after every night.
 
@@ -115,7 +161,13 @@ def week(cfg, rung, device, seed, models, log, arms=DEFAULT_ARMS, order=None, co
     g = make_gen(seed * 1000 + 7, device)        # home flights to rehearse: drawn as run.py draws them for its sleep test
     rep = [tuple(t.cpu() for t in flights(rung, cfg["batch"], cfg["flight"], device, g)[:2]) for _ in range(max(1, cfg["replay"] // cfg["batch"]))]
     home = (torch.cat([x for x, _ in rep]), torch.cat([y for _, y in rep]))
-    logs = {kind: day_log(rung, kind, B, device, s) for kind in order}
+    seeds, met = [], {}                          # a kind met again is another day: other worlds of the kind, another flight
+    for kind in order:
+        seeds.append(s + 10000 * met.get(kind, 0))
+        met[kind] = met.get(kind, 0) + 1
+    logs = [day_log(rung, kind, B, device, ds) for kind, ds in zip(order, seeds)]
+    gated = any(HOW[a].get("gated") for a in arms)      # a gated bank holds back some of each day's flights: other streams of the same day
+    probes = [day_log(rung, kind, cfg["probe"], device, ds + 77) for kind, ds in zip(order, seeds)] if gated else []
     at_home = [day_log(rung, "train", B, device, s, draw=100 + n) for n in range(len(order))] if any(HOW[a].get("rest") for a in arms) else []
     per = [len(order) + HOW[a].get("more", 0) for a in arms]        # nights in each way of sleeping
     log(f"plan nights:{len(order)} steps:{cfg['night_steps']} arms:{','.join(arms)} order:{','.join(order)} per:{','.join(map(str, per))}")
@@ -140,12 +192,15 @@ def week(cfg, rung, device, seed, models, log, arms=DEFAULT_ARMS, order=None, co
     m["seconds"]["morning"] = (time.time() - t0) / 3
     if save:
         save(m)
+    slept = {}                      # this run's bank sleepers by (way of sleeping, night): ways that sleep alike do not sleep twice
+    asked, alive = {}, []           # and a bank is asked once: its answers by its members. alive keeps every sleeper, so that no two are mistaken for one
     for arm in arms:
-        how = dict(dict(older=True, home=True, settle=False, share=0.5, rest=False, more=0, bank=False), **HOW[arm])
-        days = [("home", day) for day in at_home] if how["rest"] else [(kind, logs[kind]) for kind in order]
+        how = dict(dict(older=True, home=True, settle=False, share=0.5, rest=False, more=0, bank=False, gated=False, refine=False), **HOW[arm])
+        days = [("home", day) for day in at_home] if how["rest"] else list(zip(order, logs))
         nights = days + [("nothing", None)] * how["more"]         # after the week: nights with no new day behind them
         cur, rows = cur0, m["arms"].setdefault(arm, [])
-        bank = [cur0]                                             # a bank of experts: the core as trained, and every night's sleeper
+        bank, whose = [cur0], ["home"]                            # a bank of experts: the core as trained, and every night's sleeper; whose is for scoring only
+        founding = [None]                                         # a gated bank keeps the probe of the day that made each expert: what practice must not cost
         for n, (kind, day) in enumerate(nights):
             older = None
             if day is None:                                       # nothing new: half the batch home, half the logs of the whole week
@@ -153,26 +208,71 @@ def week(cfg, rung, device, seed, models, log, arms=DEFAULT_ARMS, order=None, co
             elif how["older"] and n:
                 older = (torch.cat([d[0] for _, d in days[:n]]), torch.cat([d[1] for _, d in days[:n]]))
             t0 = time.time()
-            kept = os.path.join(experts, f"{arm}-{n + 1}-{kind}.pt") if experts and how["bank"] else None
-            if kept and os.path.exists(kept):                     # this night was slept in an earlier run: its sleeper is asked again
+            alike = "bank-pure" if how["bank"] and not how["home"] else arm      # bank arms that sleep alike share their sleepers, kept ones too
+            names = [f"{a}-{n + 1}-{kind}.pt" for a in dict.fromkeys((arm, alike))]
+            kept = next((os.path.join(experts, f) for f in names if os.path.exists(os.path.join(experts, f))), None) if experts and how["bank"] else None
+            if how["bank"] and (alike, n) in slept:               # slept this run already, in another way of banking
+                cur = slept[(alike, n)]
+            elif kept:                                            # this night was slept in an earlier run: its sleeper is asked again
                 cur = copy.deepcopy(cur0)
                 cur.load_state_dict(torch.load(kept, map_location=device))
                 cur.eval()
                 log(f"  [kept {arm} night {n + 1}] {kept}")
             else:
-                if kept:
-                    log(f"  [no kept sleeper {kept}: sleeping]")
+                if experts and how["bank"]:
+                    log(f"  [no kept sleeper {os.path.join(experts, names[0])}: sleeping]")
                 cur = T.sleep(cur0 if how["bank"] else cur, day, home if how["home"] else None, cfg["night_steps"], cfg["batch"], device, seed * 100 + n,
                               log=log, older=older, settle=how["settle"], share=how["share"])
                 if keep and how["bank"]:
                     keep(f"{arm}-{n + 1}-{kind}", cur)
+            if how["bank"]:
+                slept[(alike, n)] = cur
+                alive.append(cur)
             m["seconds"].setdefault("night", time.time() - t0)
-            if how["bank"]:      # nothing is overwritten: the sleeper joins the bank, and whoever has predicted best lately speaks
-                bank.append(cur)
-                alone, beside = side(bank, "bank"), side(bank + [fast], "bank|" + fast.name)
+            row = {"met": kind}
+            if how["gated"]:     # the sleeper joins only if the day was new to the bank; the bank is not told which days are
+                v = gate(bank, cur, probes[n], device)
+                new = v["rho"] > GATE["rho"] and v["z"] > GATE["z"]
+                first = kind not in order[:n]
+                row["gate"] = {"new": float(new), "right": float(new == first), "owner": float(new or whose[v["best"]] == kind), "rho": v["rho"], "z": v["z"]}
+                did = "new: its sleeper joins the bank"
+                if new:
+                    bank.append(cur); whose.append(kind); founding.append(probes[n])
+                else:
+                    i = v["best"]
+                    did = f"known to member {i} ({whose[i]}): nothing is added"
+                    if how["refine"] and i > 0:                   # practice: the member that knew the day sleeps on it; its slept self takes its place
+                        again = T.sleep(bank[i], day, None, cfg["night_steps"], cfg["batch"], device, seed * 100 + n + 50, log=log)
+                        gain = v["errors"][i] - _stream_errors(again, probes[n], device)                      # if plainly better on today's probe,
+                        cost = _stream_errors(again, founding[i], device) - _stream_errors(bank[i], founding[i], device)      # and not plainly worse on its own
+                        better = _plain(gain) > GATE["z"] and _plain(cost) < GATE["z"] / 2
+                        row["gate"]["refined"] = float(better)
+                        did += f"; member {i} slept on the day (better on today's probe: z {_plain(gain):.1f}; worse on its own day's: z {_plain(cost):.1f}) and was " + (
+                            "replaced by its slept self" if better else "left as it was")
+                        alive.append(again)
+                        if better:
+                            bank[i] = again
+                            founding[i] = (torch.cat([founding[i][0], probes[n][0]]), torch.cat([founding[i][1], probes[n][1]]))
+                            if keep:
+                                keep(f"{arm}-{n + 1}-{kind}-refined", again)
+                if how["refine"]:
+                    row["gate"].setdefault("refined", 0.0)
+                row["gate"]["size"] = float(len(bank))
+                log(f"  [gate {arm} night {n + 1} ({kind})] worth {v['worth']:.5f} lacks {v['lacks']:.5f} rho {v['rho']:.2f} z {v['z']:.1f}: {did} (members: {len(bank)})")
+            elif how["bank"]:    # nothing is overwritten: the sleeper joins the bank, and whoever has predicted best lately speaks
+                bank.append(cur); whose.append(kind)
+            members = tuple(id(x) for x in bank) if how["bank"] else None
+            if members in asked:                                  # the same members were asked this run already: the same questions have the same answers
+                row.update(copy.deepcopy(asked[members]))
+                log(f"  [a bank of these {len(bank)} members was asked earlier in this run: its answers are repeated]")
             else:
-                alone, beside = cur, pair(cur)
-            row = {"met": kind, "core": morning(alone.to(device), B, device, s, rung, kinds), "pair": morning(beside.to(device), B, device, s, rung, kinds)}
+                if how["bank"]:
+                    alone, beside = side(bank, "bank"), side(bank + [fast], "bank|" + fast.name)
+                else:
+                    alone, beside = cur, pair(cur)
+                row.update(core=morning(alone.to(device), B, device, s, rung, kinds), pair=morning(beside.to(device), B, device, s, rung, kinds))
+                if how["bank"]:
+                    asked[members] = {"core": row["core"], "pair": row["pair"]}
             rows.append(row)
             for who in ("core", "pair"):
                 show(f"{arm} night {n + 1} ({kind})", who, row[who])
@@ -215,9 +315,18 @@ def summary(m, title, note=""):
            _table(head, [row("Looped core", "", m["start"]["core"]), row("Fast weights, RLS", "", m["start"]["partner"]),
                          row("The pair", "", m["start"]["pair"])]), ""]
     for arm, rows in m["arms"].items():
-        for who, what in (("core", "The looped core alone"), ("pair", "The pair")):
+        bank = arm.startswith("bank")
+        for who, what in (("core", "The bank without the fast weights" if bank else "The looped core alone"), ("pair", "The bank with the fast weights" if bank else "The pair")):
             md += [f"## {what}, {ARMS.get(arm, arm)}", "",
                    _table(head, [row("as trained", "", m["start"][who])] + [row(str(n + 1), name(r["met"]), r[who]) for n, r in enumerate(rows)]), ""]
+        if rows and "gate" in rows[0]:      # a gated bank: what it did each night. Over several seeds a cell is the share of seeds, or a mean
+            g = lambda r, k: _cell(r["gate"][k]) if k in r["gate"] else ""
+            md += [f"## What the gate did, {ARMS.get(arm, arm)}", "",
+                   "Joined: the night's sleeper joined the bank (1) or the day was known to it (0). Right: the day was new, or was not, as the gate said. "
+                   "Owner: the member that knew the day best was made on a day of its kind. Rho: the share of the sleeper's gain that the bank lacked.", "",
+                   _table(["Night", "Met the day before", "Joined", "Right", "Owner", "Rho", "Members"] + (["Practised"] if "refined" in rows[0]["gate"] else []),
+                          [[str(n + 1), name(r["met"]), g(r, "new"), g(r, "right"), g(r, "owner"), g(r, "rho"), g(r, "size")] + ([g(r, "refined")] if "refined" in r["gate"] else [])
+                           for n, r in enumerate(rows)]), ""]
     return "\n".join(md)
 
 

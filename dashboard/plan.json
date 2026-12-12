@@ -51,6 +51,10 @@
     {"step": 12, "id": "12-bank", "title": "A bank of experts: nothing is overwritten",
      "question": "One core pays a third at home for six more kinds of world. Does a learner that never overwrites what it knows pay nothing: the core as trained, an expert added every night, RLS, and whoever has predicted best lately speaking?",
      "reads": "Every morning of the week, home and all six kinds, for the bank without RLS and with it. Five seeds. Beside it, single cores with 3.6 and 7.9 times the weights trained on everything, to tell a better way of learning from a bigger learner.",
-     "kills": "At home the bank with RLS is not better than the core trained on everything with RLS, or it beats it on fewer than three of the six kinds."}
+     "kills": "At home the bank with RLS is not better than the core trained on everything with RLS, or it beats it on fewer than three of the six kinds."},
+    {"step": 13, "id": "13-gate", "title": "A bank that knows what it knows",
+     "question": "Step 12's bank adds an expert every night, also for a kind it has met before. Can it tell by itself which days are new to it, add an expert only then, and lose nothing by it?",
+     "reads": "Two weeks: the six kinds, then the same six again as new days. Each night, whether the night's sleeper joined the bank and whether that was right. Each morning, home and the six kinds. Five seeds. Beside it, the bank that grows every night, and a bank whose experts sleep again on the days they knew.",
+     "kills": "The gate is wrong on more than 12 of the 60 nights, or the gated bank is more than 10% behind the bank that grew every night at home or on two or more kinds."}
   ]
 }

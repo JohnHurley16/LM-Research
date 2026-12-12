@@ -67,6 +67,14 @@ def main(folder, partial=False):
     print("# first: the first second in each kind (mean sd pairs)")
     for tag, who, r in rows:
         print(tag, who, " ".join(n(r[k]["first"]) for k in kinds))
+    gated = {arm: nights for arm, nights in m["arms"].items() if nights and "gate" in nights[0]}
+    if gated:       # what a gated bank did each night. The lines start with # so that readers of the blocks above pass over them
+        print("#gate: way, night, kind met, then mean sd pairs: joined (1: the sleeper joined the bank), right (1: the day was new, or was not, as the gate said), "
+              "owner (1: the member that knew the day was made on a day of its kind), rho, z, members, and where experts practise, refined")
+        for arm, nights in gated.items():
+            for i, night in enumerate(nights):
+                g = night["gate"]
+                print("#gate", arm, i + 1, night["met"], " ".join(n(g[k]) for k in ("new", "right", "owner", "rho", "z", "size", "refined") if k in g))
 
 
 if __name__ == "__main__":

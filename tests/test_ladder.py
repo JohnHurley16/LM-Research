@@ -399,6 +399,63 @@ def test_weights_by_evidence():
     assert Shared(members).name == "looped-3|kalman|gru" and Shared(members, name="bank").name == "bank"
 
 
+def test_gate_tells_a_known_day_from_a_new_one():
+    """week.gate: on flights held back from sleep, how much of what a night's sleeper gained did the bank already have?"""
+    from ladder import week as W
+    torch.manual_seed(0)
+    core, quiet = build("looped-3", R0).to(DEV), (lambda s: None)
+    core.eval()
+    day = lambda kind, seed, B=16: W.day_log(R0, kind, B, DEV, seed)
+    first = T.sleep(core, day("twist", 0), None, 40, 16, DEV, 1, log=quiet)       # an untrained core learns a great deal in forty steps
+    v = W.gate([core], first, day("twist", 77), DEV)
+    assert v["best"] == 0 and v["worth"] > 0 and v["rho"] == 1.0 and v["z"] > W.GATE["z"], v        # a bank of one: all the sleeper gained, the bank lacked
+    again = T.sleep(core, day("twist", 10000), None, 40, 16, DEV, 2, log=quiet)   # the kind again, another day: the bank has its expert
+    v = W.gate([core, first], again, day("twist", 10077), DEV)
+    assert v["best"] == 1 and abs(v["rho"]) < 0.5 * W.GATE["rho"] * 10 and v["rho"] < 0.5, v
+    same = W.gate([core, first], first, day("twist", 77), DEV)                   # asked about itself, the bank lacks nothing
+    assert same["best"] == 1 and same["lacks"] == 0.0 and same["rho"] == 0.0 and same["z"] < 0       # better on no stream at all
+    assert W._plain(torch.ones(100)) == 10.0 and W._plain(-torch.ones(100)) == -10.0 and W._plain(torch.tensor([1.0, -1.0, 2.0, -5e9])) == 0.0
+    assert W.gate([core], core, day("twist", 77), DEV)["rho"] == 0.0             # a sleeper that gained nothing is worth nothing
+
+
+def slow_gated_bank_runs_end_to_end():
+    """A bank that grows only when a day is new to it, one whose experts practise, and the bank that grows every night, in one run."""
+    from ladder import week as W
+    folder = "/tmp/ladder_week_models"
+    os.makedirs(folder, exist_ok=True)
+    torch.manual_seed(0)
+    for name in ("looped-3", "fast-rls"):
+        torch.save(build(name, R0).state_dict(), os.path.join(folder, f"{name}.pt"))
+    cfg = dict(W.PRESETS["tiny"], eval_streams=4, night_steps=12, probe=32)      # 64 probe flights: with 16 no count of streams is four deviations above half
+    slept, real, kept, lines = [], W.T.sleep, {}, []
+    W.T.sleep = lambda learner, *a, **k: (slept.append(id(learner)), real(learner, *a, **k))[1]
+    try:
+        m = W.week(cfg, R0, DEV, 0, folder, lines.append, arms=("bank-gated", "bank-refine", "bank-pure"), order=("twist", "wind", "twist"),
+                   keep=lambda name, expert: kept.setdefault(name, expert))
+    finally:
+        W.T.sleep = real
+    g, r, p = (m["arms"][a] for a in ("bank-gated", "bank-refine", "bank-pure"))
+    assert [x["met"] for x in g] == ["twist", "wind", "twist"] and all("gate" in x for x in g + r) and not any("gate" in x for x in p)
+    assert g[0]["gate"]["new"] == 1.0 and g[0]["gate"]["rho"] == 1.0 and g[0]["gate"]["size"] == 2.0       # the first night's sleeper always joins: a bank of one lacks all of it
+    for x in g + r:
+        assert set(x["gate"]) >= {"new", "right", "owner", "rho", "z", "size"} and x["gate"]["size"] <= 4.0
+    assert all("refined" in x["gate"] for x in r) and not any("refined" in x["gate"] for x in g)
+    joined = sum(x["gate"]["new"] for x in g)
+    assert g[-1]["gate"]["size"] == 1.0 + joined
+    core0 = slept[0]
+    practice = len(slept) - 3                                                # three nights, slept once for all three ways; the rest is practice
+    assert slept[:3] == [core0] * 3                                          # the three nights' sleepers all start from the core as trained
+    assert practice == len([l for l in lines if "slept on the day" in l]) and all(i != core0 for i in slept[3:])      # practice never starts from the core as trained
+    assert sorted(k for k in kept if "refined" not in k) == ["bank-gated-1-twist", "bank-gated-2-wind", "bank-gated-3-twist"]
+    assert p[0]["core"] == g[0]["core"] and len(p) == 3                      # the first morning's bank is the same in all three
+    if joined == 3.0:                                                        # a gate that let every sleeper in has grown the bank that grows every night
+        assert [x["core"] for x in p] == [x["core"] for x in g]
+    assert sum(1 for l in lines if "answers are repeated" in l) >= 2         # the same bank is asked once
+    md = W.summary(W.aggregate([m, m]), "two weeks")
+    assert "What the gate did" in md and "| Joined |" in md and "Practised" in md
+    json.dumps(m)
+
+
 def test_sleep_can_rehearse_earlier_days_or_nothing():
     model, g, quiet = build("gru", R0).to(DEV), make_gen(3, DEV), (lambda s: None)
     home, wind, twist = (tuple(t.cpu() for t in flights(R0, 16, 64, DEV, g, family=f)[:2]) for f in ("train", "wind", "twist"))
