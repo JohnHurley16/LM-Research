@@ -27,6 +27,8 @@ be applied, what acceleration will be measured? Three calls, batched over B stre
 """
 from __future__ import annotations
 
+import math
+
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
@@ -605,6 +607,47 @@ class Arbiter(Learner):
         low, best = rec.min(dim=-1)
         use = torch.where(low < (1.0 - self.margin) * rec.gather(1, state["use"][:, None]).squeeze(1), best, state["use"])
         return {"subs": [l.observe(st, obs, u, y) for l, st in zip(self.learners, state["subs"])], "rec": rec, "n": n, "use": use}
+
+
+class Shared(Arbiter):
+    """Several learners side by side, as Arbiter, with who is heard settled by evidence instead of a window.
+
+    Each learner carries a weight. At every tick the weight falls with the learner's squared error, measured against the noise
+    the best of them shows (a likelihood, in effect). Then a small share of all the weight is spread evenly, so that a learner
+    that was wrong for long is heard again within a few ticks of being right (fixed share: Herbster and Warmuth, 1998). What is
+    said is the weighted mean of what they all say (soft), or what the heaviest says. Nothing is trained. Set by hand:
+
+        rate      the share of the weight spread evenly at every tick
+        heat      how hard an error counts: 1 takes it at face value, less is more cautious
+    """
+
+    def __init__(self, learners, rate: float = 0.01, heat: float = 1.0, soft: bool = True, slow: float = 50.0, name: str | None = None):
+        super().__init__(learners, name=name)
+        self.rate, self.heat, self.soft, self.slow = rate, heat, soft, slow
+
+    def init_state(self, B, device):
+        N = len(self.learners)
+        return {"subs": [l.init_state(B, device) for l in self.learners], "lw": torch.full((B, N), -math.log(N), device=device),
+                "s2": torch.zeros(B, device=device), "n": torch.zeros(B, device=device)}
+
+    def predict(self, state, obs, u):
+        p = self._all(state, obs, u)
+        if self.soft:
+            return (state["lw"].exp()[..., None] * p).sum(1)
+        return p[torch.arange(obs.shape[0], device=obs.device), state["lw"].argmax(-1)]
+
+    def observe(self, state, obs, u, y):
+        e = (y[:, None] - self._all(state, obs, u)) / self.sc
+        if self.R.huber is not None:                                            # one impact must not sway the weights
+            e = e.clamp(-self.R.huber, self.R.huber)
+        sq = (e * e).sum(-1)
+        n = state["n"] + 1
+        k = torch.clamp(1.0 / n, min=1.0 / self.slow)
+        s2 = state["s2"] + k * (sq.min(-1).values - state["s2"])               # the noise: what the best of them shows, followed slowly
+        lw = state["lw"] - self.heat * sq / (2.0 * s2[:, None].clamp_min(1e-8))
+        lw = lw - torch.logsumexp(lw, -1, keepdim=True)
+        w = (1.0 - self.rate) * lw.exp() + self.rate / lw.shape[1]             # the share: nobody's weight falls below rate / learners
+        return {"subs": [l.observe(st, obs, u, y) for l, st in zip(self.learners, state["subs"])], "lw": w.log(), "s2": s2, "n": n}
 
 
 def assisted(core: Learner, **kw) -> Arbiter:

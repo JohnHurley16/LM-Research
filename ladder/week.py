@@ -48,7 +48,7 @@ import torch
 
 from . import tests as T
 from .core import flights, get_rung, make_gen
-from .learners import Arbiter, Truth, build, either
+from .learners import Arbiter, Shared, Truth, build, either
 from .report import FAMILY, _table
 
 PRESETS = {
@@ -152,6 +152,8 @@ def week(cfg, rung, device, seed, models, log, arms=DEFAULT_ARMS, order=None, co
                 cur.eval()
                 log(f"  [kept {arm} night {n + 1}] {kept}")
             else:
+                if kept:
+                    log(f"  [no kept sleeper {kept}: sleeping]")
                 cur = T.sleep(cur0 if how["bank"] else cur, day, home if how["home"] else None, cfg["night_steps"], cfg["batch"], device, seed * 100 + n,
                               log=log, older=older, settle=how["settle"], share=how["share"])
                 if keep and how["bank"]:
@@ -160,7 +162,11 @@ def week(cfg, rung, device, seed, models, log, arms=DEFAULT_ARMS, order=None, co
             if how["bank"]:      # nothing is overwritten: the sleeper joins the bank, and whoever has predicted best lately speaks
                 bank.append(cur)
                 pick = dict(BANK, **(choose or {}))
-                alone, beside = Arbiter(bank, name="bank", **pick), Arbiter(bank + [fast], name="bank|" + fast.name, **pick)
+                if "rate" in pick:                                # weights by evidence and a weighted mean (learners.Shared) instead of a window
+                    side = lambda members, name: Shared(members, name=name, rate=pick["rate"], heat=pick.get("heat", 1.0), soft=pick.get("soft", 1.0) > 0)
+                else:
+                    side = lambda members, name: Arbiter(members, name=name, watch=pick["watch"], margin=pick["margin"])
+                alone, beside = side(bank, "bank"), side(bank + [fast], "bank|" + fast.name)
             else:
                 alone, beside = cur, either(cur, fast)
             row = {"met": kind, "core": morning(alone.to(device), B, device, s, rung, kinds), "pair": morning(beside.to(device), B, device, s, rung, kinds)}
@@ -224,7 +230,8 @@ def main():
     ap.add_argument("--night-steps", type=int, default=None, help="override the steps of every night")
     ap.add_argument("--core", default="looped-3")
     ap.add_argument("--experts", default=None, help="a bank's sleepers kept by an earlier run (its OUT/experts): they are loaded instead of sleeping")
-    ap.add_argument("--choose", default="", help="how a bank chooses its speaker, as name=number pairs for learners.Arbiter, e.g. watch=10,margin=0.05")
+    ap.add_argument("--choose", default="", help="how a bank chooses its speaker, as name=number pairs: watch=10,margin=0.05 for learners.Arbiter; "
+                    "rate=0.01,heat=1 for weights by evidence and a weighted mean (learners.Shared; soft=0: the heaviest speaks)")
     args = ap.parse_args()
 
     rung = get_rung(0)

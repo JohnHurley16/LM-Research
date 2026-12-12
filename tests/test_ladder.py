@@ -379,6 +379,26 @@ def test_wider_cores_and_many_side_by_side():
     assert out["err"].mean() == out["err"].mean() and out["err"].mean() < 1.5 * min(alone)      # four untrained learners: no worse than the best by much
 
 
+def test_weights_by_evidence():
+    """Shared: learners side by side, heard by weight. The weights are a distribution, nobody's falls below the share, and the right learner carries them."""
+    from ladder.learners import Shared
+    torch.manual_seed(0)
+    members = [build("looped-3", R0), Kalman(R0), build("gru", R0)]            # a filter that knows the physics between two untrained learners
+    for m in members:
+        m.eval()
+    world = R0.sample(8, "train", make_gen(5, DEV), DEV)
+    alone = [T.fly(m, [(world, 80)], 8, DEV, 3, R0)["err"][40:].mean() for m in members]
+    assert alone[1] < min(alone[0], alone[2])
+    for soft in (True, False):
+        both = Shared(members, soft=soft)
+        out = T.fly(both, [(world, 80)], 8, DEV, 3, R0)
+        w = out["state"]["lw"].exp()
+        assert torch.allclose(w.sum(-1), torch.ones(8), atol=1e-5) and float(w.min()) >= both.rate / 3 - 1e-7
+        assert float(w[:, 1].mean()) > 0.9, w                                   # the filter carries the weight
+        assert out["err"][40:].mean() < 1.1 * alone[1], (soft, out["err"][40:].mean(), alone)
+    assert Shared(members).name == "looped-3|kalman|gru" and Shared(members, name="bank").name == "bank"
+
+
 def test_sleep_can_rehearse_earlier_days_or_nothing():
     model, g, quiet = build("gru", R0).to(DEV), make_gen(3, DEV), (lambda s: None)
     home, wind, twist = (tuple(t.cpu() for t in flights(R0, 16, 64, DEV, g, family=f)[:2]) for f in ("train", "wind", "twist"))
